@@ -232,7 +232,8 @@ class LocomotionExtension(PoolAware):
         goal = pool.goal_pos[rec]
         delta = goal - pool.pos[rec]
         dist = np.hypot(delta[:, 0], delta[:, 1])
-        tracked = pool.has_goal[rec] & (pool.desired_vel[rec] > 0.0) & (dist > GOAL_NEAR_M)
+        end = np.where(pool.has_terminal[rec][:, None], pool.terminal_pos[rec], goal) - pool.pos[rec]
+        tracked = pool.has_goal[rec] & (pool.desired_vel[rec] > 0.0) & (np.hypot(end[:, 0], end[:, 1]) > GOAL_NEAR_M)
         new_goal = np.any(goal != self.goal_seen[rec], axis=1)
         self.goal_seen[rec] = goal
         improved = dist < self.best_goal_dist[rec] - IMPROVE_M

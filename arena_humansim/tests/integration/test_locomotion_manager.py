@@ -9,10 +9,11 @@ import numpy as np
 import pytest
 from arena_humansim.core import interaction_classes
 from arena_humansim.core.agent_manager import AgentManager
-from arena_humansim.core.locomotion import MODE_NORMAL, MODE_REVERSE
+from arena_humansim.core.locomotion import GOAL_NEAR_M, MODE_NORMAL, MODE_REVERSE
 from arena_humansim.core.pool import KIND_ROBOT, AgentPool
 from arena_humansim.local_planner.hsfm import HSFMPlanner
 from arena_humansim.utils.scenario import (
+    AgentConfig,
     AgentTemplateModel,
     FlowScenarioConfig,
     ModuleConfig,
@@ -221,6 +222,49 @@ def test_integrator_leaves_the_heading_of_extension_owned_rows_to_the_extension(
     pool.has_goal_theta[pool.idx(cart)] = True
     mgr._integrate_state_vectorized(pool)
     assert pool.theta[pool.idx(cart)] > 0.0
+
+
+def test_recovery_fires_for_a_walker_a_robot_in_a_door_holds_beside_its_path_waypoint(manager_factory: Callable[..., AgentManager], tmp_path: Path) -> None:
+    glider_yaml = tmp_path / "glider.yaml"
+    glider_yaml.write_text("name: glider\nextends: adult\nlocomotion:\n  recovery: {stall_after_s: 1.0, reverse_m: 0.3}\n")
+    x0, x1, y0, y1 = 10.76, 16.85, 0.1, 9.19
+    left, right, bottom, top = 13.8315, 15.2885, 4.29, 4.49
+    corners = [
+        ((x0, y0), (x1, y0)),
+        ((x1, y0), (x1, y1)),
+        ((x1, y1), (x0, y1)),
+        ((x0, y1), (x0, y0)),
+        ((x0, bottom), (left, bottom)),
+        ((left, bottom), (left, top)),
+        ((left, top), (x0, top)),
+        ((x1, bottom), (right, bottom)),
+        ((right, bottom), (right, top)),
+        ((right, top), (x1, top)),
+    ]
+    walls = [WallConfig(name=f"w{k}", start=Pose2D(x=a[0], y=a[1]), end=Pose2D(x=b[0], y=b[1])) for k, (a, b) in enumerate(corners)]
+    agents = [
+        AgentConfig(agent_id=100, agent_type=str(glider_yaml), desired_velocity=1.04, agent_radius=0.245, spawn_pose=Pose2D(x=13.86, y=3.35, theta=1.57), goal_sequence=[Pose2D(x=12.35, y=8.29)]),
+        AgentConfig(agent_id=9000, agent_type="robot", kind=KIND_ROBOT, agent_radius=0.334, spawn_pose=Pose2D(x=14.57, y=4.68, theta=-1.57)),
+    ]
+    scenario = ScenarioConfig(
+        name="robot_in_door",
+        simulation=SimulationParams(seed=1, dt=DT, bt_tick_interval=5, max_ticks=300),
+        modules=ModuleConfig(global_planner="navmesh", local_planner="sfm"),
+        agents=agents,
+        walls=walls,
+    )
+    mgr = manager_factory(scenario, node_name="test_robot_in_door")
+    pool = mgr._pool
+    ext = mgr._locomotion
+    recovering = 0
+    held = 0
+    for _ in range(300):
+        mgr.tick()
+        i = pool.idx(100)
+        recovering += int(ext.mode[i] != MODE_NORMAL)
+        held += int(math.hypot(*(pool.goal_pos[i] - pool.pos[i])) < GOAL_NEAR_M and math.hypot(*(pool.terminal_pos[i] - pool.pos[i])) > 4.0)
+    assert held > 0
+    assert recovering > 0
 
 
 def test_type_pinned_planner_drives_its_agent_under_a_different_default(manager_factory: Callable[..., AgentManager]) -> None:
