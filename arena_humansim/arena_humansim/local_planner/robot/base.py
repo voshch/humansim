@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import fcntl
 import hashlib
+import io
 import os
+import pickle
 import random
 import tempfile
 import urllib.request
@@ -10,8 +12,12 @@ from abc import ABC
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 from .. import LocalPlanner
+
+if TYPE_CHECKING:
+    import torch
 
 _FETCH_TIMEOUT_SECONDS = 60.0
 
@@ -57,6 +63,19 @@ def fetch_to_disk(url: str, dest: Path, timeout: float = _FETCH_TIMEOUT_SECONDS,
     except Exception:
         tmp.unlink(missing_ok=True)
         raise
+
+
+def load_checkpoint(path: str, device: torch.device, sha256: str) -> dict[str, Any]:
+    """Load a torch checkpoint, unpickling beyond the weights-only subset only when its bytes match sha256."""
+    import torch
+
+    data = Path(path).read_bytes()
+    try:
+        return torch.load(io.BytesIO(data), map_location=device, weights_only=True)
+    except pickle.UnpicklingError:
+        if hashlib.sha256(data).hexdigest() != sha256:
+            raise
+        return torch.load(io.BytesIO(data), map_location=device, weights_only=False)
 
 
 class RobotPolicy(LocalPlanner, ABC):
