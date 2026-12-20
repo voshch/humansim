@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 from collections.abc import Sequence
+from importlib.metadata import version
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -46,6 +47,8 @@ def _try_import_torch() -> tuple:
         from torch_geometric.data import Batch
     except ImportError as e:
         raise ImportError(_TORCH_INSTALL_HINT) from e
+    except AttributeError as e:
+        raise ImportError(f"SocialGAIL cannot run: torch_geometric {version('torch_geometric')} does not support torch {version('torch')} ({e}). Install torch<2.16 or a newer torch_geometric") from e
     return torch, Batch
 
 
