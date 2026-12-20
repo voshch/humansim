@@ -187,7 +187,6 @@ class DRLVOPlanner(RobotPolicy):
                 agent_id=agent_id,
                 num_beams=self._num_beams,
                 max_range=self._max_range,
-                fov_rad=2.0 * math.pi,
             )
 
             # Upstream goal margin and obstacle margin checks (drl_vo_inference.py).
