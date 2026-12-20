@@ -36,7 +36,9 @@ _DISCOMFORT_DIST = 0.2
 _DISCOMFORT_FACTOR = 0.5
 _DEFAULT_SPEED_SAMPLES = 5
 _DEFAULT_ROTATION_SAMPLES = 16
+_UNICYCLE_ROTATIONS = np.linspace(-np.pi / 4.0, np.pi / 4.0, 7)
 _ABSENT_HUMAN_DIST = 14.0
+_EPS = 1e-9
 _DEFAULT_DEFAULT_RADIUS = 0.3
 _DEFAULT_MAX_HUMANS = 0
 # CrowdNav circle-crossing training had goal distances ~4m. Beyond ~8m the value
@@ -89,6 +91,9 @@ class SARLPlanner(RobotPolicy):
         self._device = None
         self._torch = None
         self._action_spaces: dict[float, np.ndarray] = {}
+        self._theta: dict[int, float] = {}
+        self._command: dict[int, tuple[float, float]] = {}
+        self._hold: dict[int, float] = {}
 
     def apply_policy_params(self, params_json: str) -> None:
         if not params_json:
@@ -180,19 +185,11 @@ class SARLPlanner(RobotPolicy):
         self._logger.info(f"Loaded SARL checkpoint from {self._checkpoint_path} on {self._device_str}")
 
     def _build_action_space(self, v_pref: float) -> np.ndarray:
-        # Mirrors crowd_nav.policy.cadrl.build_action_space for holonomic kinematics.
-        speeds = np.array(
-            [(math.exp((i + 1) / self._speed_samples) - 1.0) / (math.e - 1.0) * v_pref for i in range(self._speed_samples)],
-            dtype=np.float32,
-        )
-        rotations = np.linspace(0.0, 2.0 * np.pi, self._rotation_samples, endpoint=False, dtype=np.float32)
-        actions: list[tuple[float, float]] = [(0.0, 0.0)]
-        for r in rotations:
-            cr = float(np.cos(r))
-            sr = float(np.sin(r))
-            for s in speeds:
-                actions.append((float(s) * cr, float(s) * sr))
-        return np.asarray(actions, dtype=np.float32)
+        speeds = [(math.exp((i + 1) / self._speed_samples) - 1.0) / (math.e - 1.0) * v_pref for i in range(self._speed_samples)]
+        if self._kinematics == "unicycle":
+            return np.array([(0.0, 0.0), *((v, turn) for turn in _UNICYCLE_ROTATIONS for v in (0.0, *speeds))], dtype=np.float32)
+        rotations = np.linspace(0.0, 2.0 * np.pi, self._rotation_samples, endpoint=False)
+        return np.array([(0.0, 0.0), *((v * np.cos(a), v * np.sin(a)) for a in rotations for v in speeds)], dtype=np.float32)
 
     def _action_space_for(self, v_pref: float) -> np.ndarray:
         if v_pref not in self._action_spaces:
@@ -233,12 +230,31 @@ class SARLPlanner(RobotPolicy):
                 out[aid] = (0.0, 0.0)
                 continue
 
+            unicycle = self._kinematics == "unicycle"
+            if unicycle and self._hold.get(aid, 0.0) > _EPS:
+                self._hold[aid] -= dt
+                out[aid] = self._command[aid]
+                continue
+
             carrot = self._carrot_goal(agent, goal)
             self_state = build_full_state(agent, carrot)
             v_pref = float(agent.params.desired_velocity) if agent.params.desired_velocity > 0 else self._v_pref
             actions = self._action_space_for(v_pref)
             human_states = build_observable_states(agent, self._default_other_radius, max_humans=self._max_humans)
-            out[aid] = self._best_action(self_state, actions, human_states)
+            if unicycle:
+                theta = self._theta.get(aid, float(agent.state.pose.theta))
+                v, turn = self._best_action((*self_state[:8], theta), actions, human_states)
+                self._theta[aid] = theta = math.remainder(theta + turn, 2.0 * math.pi)
+                self._hold[aid] = self._time_step - dt
+                self._command[aid] = (v * math.cos(theta), v * math.sin(theta))
+                out[aid] = self._command[aid]
+            else:
+                out[aid] = self._best_action(self_state, actions, human_states)
+
+        alive = {int(agent.state.agent_id) for agent in agents}
+        for memory in (self._theta, self._command, self._hold):
+            for aid in memory.keys() - alive:
+                del memory[aid]
         return out
 
     def _best_action(
@@ -256,10 +272,12 @@ class SARLPlanner(RobotPolicy):
         n_actions = actions.shape[0]
         self_arr = np.asarray(self_state, dtype=np.float32)
         next_self = np.broadcast_to(self_arr, (n_actions, 9)).copy()
-        next_self[:, 0] = self_arr[0] + actions[:, 0] * self._time_step
-        next_self[:, 1] = self_arr[1] + actions[:, 1] * self._time_step
-        next_self[:, 2] = actions[:, 0]
-        next_self[:, 3] = actions[:, 1]
+        velocities = actions
+        if self._kinematics == "unicycle":
+            next_self[:, 8] = self_arr[8] + actions[:, 1]
+            velocities = actions[:, :1] * np.stack([np.cos(next_self[:, 8]), np.sin(next_self[:, 8])], axis=1)
+        next_self[:, :2] = self_arr[:2] + velocities * self._time_step
+        next_self[:, 2:4] = velocities
 
         if human_states:
             h_arr = np.asarray(human_states, dtype=np.float32)
@@ -278,7 +296,7 @@ class SARLPlanner(RobotPolicy):
         joint[:, :, :9] = next_self[:, None, :]
         joint[:, :, 9:14] = next_humans[None, :, :]
 
-        rotated = rotate(joint.reshape(-1, 14)).reshape(n_actions, n_humans, 13)
+        rotated = rotate(joint.reshape(-1, 14), self._kinematics == "unicycle").reshape(n_actions, n_humans, 13)
         with torch.no_grad():
             next_values = self._model(torch.from_numpy(rotated).to(self._device)).view(-1).cpu().numpy()
         values = _step_reward(next_self, next_humans, self._time_step) + self._gamma ** (self._time_step * self_arr[7]) * next_values

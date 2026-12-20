@@ -63,3 +63,15 @@ def test_a_lone_robot_sees_an_absent_human_as_far_behind_as_the_training_knew(ag
     planner.compute([agent_factory(agent_id=1, x=0.0, y=0.0)], {1: Pose2D(x=0.0, y=9.0, theta=0.0)})
     ahead, beside = seen[0][0, 0, 6:8].tolist()
     assert (ahead, beside) == pytest.approx((-14.0, 0.0), abs=1e-4)
+
+
+def test_unicycle_turns_by_at_most_an_eighth_of_a_circle_per_decision(agent_factory: Callable[..., BaseAgent]) -> None:
+    planner = _planner(lambda rows: rows[:, 0, 4:5] - rows[:, 0, 2:3].abs())
+    planner.apply_policy_params('{"action_space": "unicycle"}')
+    agent = agent_factory(agent_id=1, x=0.0, y=0.0)
+    agent.params = attrs.evolve(agent.params, desired_velocity=1.0)
+    goals = {1: Pose2D(x=-9.0, y=0.0, theta=0.0)}
+    headings = [math.atan2(*reversed(planner.compute([agent], goals, dt=0.05)[1])) for _ in range(25)]
+    moving = [abs(h) for h in headings[15:]]
+    assert planner._theta[1] == pytest.approx(math.pi, abs=1e-6) or planner._theta[1] == pytest.approx(-math.pi, abs=1e-6)
+    assert moving == pytest.approx([math.pi] * 10, abs=1e-6)

@@ -42,7 +42,7 @@ def build_observable_states(
     return [c[1] for c in cands]
 
 
-def rotate(state: np.ndarray) -> np.ndarray:
+def rotate(state: np.ndarray, unicycle: bool = False) -> np.ndarray:
     # Per upstream cadrl.rotate: transform world-frame (self_state, human_state) row to a
     # 13-dim rotated representation centered on the agent and oriented toward its goal.
     # state shape: (n_humans, 14) with columns
@@ -70,7 +70,7 @@ def rotate(state: np.ndarray) -> np.ndarray:
     dg = np.hypot(dx, dy)
     vx_r = vx * cr + vy * sr
     vy_r = vy * cr - vx * sr
-    theta = np.zeros_like(v_pref)
+    theta = np.remainder(s[:, 8] - rot + np.pi, 2.0 * np.pi) - np.pi if unicycle else np.zeros_like(v_pref)
     px1 = (hx - px) * cr + (hy - py) * sr
     py1 = (hy - py) * cr - (hx - px) * sr
     vx1 = hvx * cr + hvy * sr
