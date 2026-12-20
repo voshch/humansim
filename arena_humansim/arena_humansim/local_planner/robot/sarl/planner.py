@@ -87,7 +87,7 @@ class SARLPlanner(RobotPolicy):
         self._model: ValueNetwork | None = None
         self._device = None
         self._torch = None
-        self._action_space: np.ndarray | None = None
+        self._action_spaces: dict[float, np.ndarray] = {}
 
     def apply_policy_params(self, params_json: str) -> None:
         if not params_json:
@@ -106,7 +106,7 @@ class SARLPlanner(RobotPolicy):
             self._model = None
         if "v_pref" in blob:
             self._v_pref = float(blob["v_pref"])
-            self._action_space = None
+            self._action_spaces = {}
         if "time_step" in blob:
             self._time_step = float(blob["time_step"])
         if "seed" in blob:
@@ -114,15 +114,15 @@ class SARLPlanner(RobotPolicy):
             self._model = None
         if "action_space" in blob and isinstance(blob["action_space"], str):
             self._kinematics = blob["action_space"]
-            self._action_space = None
+            self._action_spaces = {}
         if "gamma" in blob:
             self._gamma = float(blob["gamma"])
         if "speed_samples" in blob:
             self._speed_samples = int(blob["speed_samples"])
-            self._action_space = None
+            self._action_spaces = {}
         if "rotation_samples" in blob:
             self._rotation_samples = int(blob["rotation_samples"])
-            self._action_space = None
+            self._action_spaces = {}
         if "default_other_radius" in blob:
             self._default_other_radius = float(blob["default_other_radius"])
         if "max_humans" in blob:
@@ -194,9 +194,9 @@ class SARLPlanner(RobotPolicy):
         return np.asarray(actions, dtype=np.float32)
 
     def _action_space_for(self, v_pref: float) -> np.ndarray:
-        if self._action_space is None:
-            self._action_space = self._build_action_space(v_pref)
-        return self._action_space
+        if v_pref not in self._action_spaces:
+            self._action_spaces[v_pref] = self._build_action_space(v_pref)
+        return self._action_spaces[v_pref]
 
     def _carrot_goal(self, agent: BaseAgent, goal: Pose2D) -> Pose2D:
         if self._max_lookahead <= 0.0:

@@ -5,8 +5,12 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 
+import attrs
 import numpy as np
 import pytest
+
+from arena_humansim.core.agents.base import BaseAgent
+from arena_humansim.utils.types import Pose2D
 
 torch = pytest.importorskip("torch")
 
@@ -40,3 +44,14 @@ def test_a_collision_loses_against_an_equal_value() -> None:
         chosen = planner._best_action(me, np.array([(1.0, 0.0), action]), ahead)
         if math.hypot(0.82 - 0.25 * action[0], 0.25 * action[1]) - 0.6 > 0.2:
             assert chosen == pytest.approx(tuple(action))
+
+
+def test_every_agent_chooses_from_its_own_speeds(agent_factory: Callable[..., BaseAgent]) -> None:
+    planner = _planner(lambda rows: rows[:, 0, 4:5])
+    agents = []
+    for agent_id, speed in ((1, 0.6), (2, 1.4)):
+        agent = agent_factory(agent_id=agent_id, x=0.0, y=10.0 * agent_id)
+        agent.params = attrs.evolve(agent.params, desired_velocity=speed)
+        agents.append(agent)
+    chosen = planner.compute(agents, {a.state.agent_id: Pose2D(x=30.0, y=a.state.pose.y, theta=0.0) for a in agents})
+    assert [math.hypot(*chosen[k]) for k in (1, 2)] == pytest.approx([0.6, 1.4], rel=1e-5)
