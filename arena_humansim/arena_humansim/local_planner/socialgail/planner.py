@@ -58,7 +58,8 @@ class SocialGAILPlanner(LocalPlanner):
     Inference-only wrapper around the upstream HGNN actor; weights from
     https://github.com/William-island/SocialGAIL (MIT). Decision rate is fixed
     at 0.4 s (training distribution); on intermediate sim ticks the velocity
-    held over from the last decision is preserved (zero-order hold).
+    held over from the last decision is preserved (zero-order hold). Within one
+    held stride of its terminal an agent walks straight at its goal every tick.
 
     Walls are not modeled by the network. Rely on the wall_projection collision
     pass downstream to keep agents off geometry.
@@ -155,10 +156,12 @@ class SocialGAILPlanner(LocalPlanner):
             return
 
         active = pool.has_goal[:n]
+        pool.vel[:n][~active] = 0.0
         is_decision = (self._tick % self.decision_interval_steps) == 0
         self._tick += 1
 
         if not is_decision:
+            self._steer_within_reach(pool, np.where(active)[0], dt)
             return
         if not np.any(active):
             self._history.evict(int(a) for a in pool.agent_ids[:n])
@@ -238,6 +241,7 @@ class SocialGAILPlanner(LocalPlanner):
             vel_world[too_fast] *= scale[too_fast, None]
 
         pool.vel[active_idx] = vel_world
+        self._steer_within_reach(pool, active_idx, dt)
 
         self._history.update_many(all_aids, all_pos)
         alive = {int(a) for a in all_aids}
@@ -245,6 +249,21 @@ class SocialGAILPlanner(LocalPlanner):
         for aid in list(self._rot_cache.keys()):
             if aid not in alive:
                 del self._rot_cache[aid]
+
+    def _steer_within_reach(self, pool: AgentPool, idx: np.ndarray, dt: float) -> None:
+        """Aims every agent whose terminal lies within one held decision stride straight at its goal, at its held speed."""
+        if len(idx) == 0:
+            return
+        pos = pool.pos[idx]
+        speed = np.hypot(pool.vel[idx, 0], pool.vel[idx, 1])
+        to_term = pool.terminal_pos[idx] - pos
+        stride = speed * self.decision_interval_steps * dt
+        near = pool.has_terminal[idx] & (np.hypot(to_term[:, 0], to_term[:, 1]) <= stride)
+        if not np.any(near):
+            return
+        to_goal = pool.goal_pos[idx[near]] - pos[near]
+        dist = np.hypot(to_goal[:, 0], to_goal[:, 1])
+        pool.vel[idx[near]] = to_goal * (speed[near] / np.maximum(dist, 1e-9))[:, None]
 
     def compute(
         self,
