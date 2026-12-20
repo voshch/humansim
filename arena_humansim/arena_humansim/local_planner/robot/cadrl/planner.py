@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 _WEIGHTS_URL = "https://huggingface.co/arena-rosnav/cadrl/resolve/main/cadrl_iros18.pt"
 _CONVERTED_NAME = "cadrl_iros18.pt"
 _NUM_ACTIONS = 11
+_TF_FORGET_BIAS = 1.0
 _MAX_OTHER_AGENTS = 10
 
 
@@ -118,6 +119,8 @@ class CADRLPlanner(RobotPolicy):
 
         model = GA3CCADRLNet(num_actions=num_actions, max_other_agents=max_other).to(self._device)
         model.load_state_dict(state, strict=True)
+        with torch.no_grad():
+            model.lstm.bias_hh_l0[model.LSTM_HIDDEN : 2 * model.LSTM_HIDDEN] += _TF_FORGET_BIAS
         model.eval()
         for p in model.parameters():
             p.requires_grad_(False)
