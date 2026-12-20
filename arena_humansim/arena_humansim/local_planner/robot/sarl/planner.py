@@ -36,6 +36,7 @@ _DISCOMFORT_DIST = 0.2
 _DISCOMFORT_FACTOR = 0.5
 _DEFAULT_SPEED_SAMPLES = 5
 _DEFAULT_ROTATION_SAMPLES = 16
+_ABSENT_HUMAN_DIST = 14.0
 _DEFAULT_DEFAULT_RADIUS = 0.3
 _DEFAULT_MAX_HUMANS = 0
 # CrowdNav circle-crossing training had goal distances ~4m. Beyond ~8m the value
@@ -266,9 +267,9 @@ class SARLPlanner(RobotPolicy):
             next_humans[:, 0] += h_arr[:, 2] * self._time_step
             next_humans[:, 1] += h_arr[:, 3] * self._time_step
         else:
-            far = 1e3
+            away = math.atan2(self_arr[1] - self_arr[6], self_arr[0] - self_arr[5])
             next_humans = np.array(
-                [[self_arr[0] + far, self_arr[1] + far, 0.0, 0.0, 0.3]],
+                [[self_arr[0] + _ABSENT_HUMAN_DIST * math.cos(away), self_arr[1] + _ABSENT_HUMAN_DIST * math.sin(away), 0.0, 0.0, 0.3]],
                 dtype=np.float32,
             )
 

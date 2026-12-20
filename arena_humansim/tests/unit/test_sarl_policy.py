@@ -55,3 +55,11 @@ def test_every_agent_chooses_from_its_own_speeds(agent_factory: Callable[..., Ba
         agents.append(agent)
     chosen = planner.compute(agents, {a.state.agent_id: Pose2D(x=30.0, y=a.state.pose.y, theta=0.0) for a in agents})
     assert [math.hypot(*chosen[k]) for k in (1, 2)] == pytest.approx([0.6, 1.4], rel=1e-5)
+
+
+def test_a_lone_robot_sees_an_absent_human_as_far_behind_as_the_training_knew(agent_factory: Callable[..., BaseAgent]) -> None:
+    seen = []
+    planner = _planner(lambda rows: (seen.append(rows), _flat(rows))[1])
+    planner.compute([agent_factory(agent_id=1, x=0.0, y=0.0)], {1: Pose2D(x=0.0, y=9.0, theta=0.0)})
+    ahead, beside = seen[0][0, 0, 6:8].tolist()
+    assert (ahead, beside) == pytest.approx((-14.0, 0.0), abs=1e-4)
