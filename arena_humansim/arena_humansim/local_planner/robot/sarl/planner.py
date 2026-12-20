@@ -66,7 +66,7 @@ class SARLPlanner(RobotPolicy):
         v_pref: float = 1.0,
         time_step: float = 0.25,
         seed: int = 0,
-        action_space: str = "holonomic",
+        action_space: str = "unicycle",
         gamma: float = _DEFAULT_GAMMA,
         speed_samples: int = _DEFAULT_SPEED_SAMPLES,
         rotation_samples: int = _DEFAULT_ROTATION_SAMPLES,
