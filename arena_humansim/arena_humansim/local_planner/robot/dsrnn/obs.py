@@ -7,6 +7,8 @@ import numpy as np
 from arena_humansim.core.agents import BaseAgent
 from arena_humansim.utils.types import Pose2D
 
+_ABSENT = 15.0
+
 
 class _PerAgentHistory:
     def __init__(self, max_len: int):
@@ -47,25 +49,30 @@ def build_temporal_edge(agent: BaseAgent) -> np.ndarray:
     return np.array([vx, vy], dtype=np.float32)
 
 
-def build_spatial_edges(agent: BaseAgent, max_humans: int) -> np.ndarray:
-    # Vectors pointing from robot position to each visible human's position. Pad
-    # with the upstream sentinel of (15, 15) - far enough that the SRNN attention
-    # weights it negligibly compared to nearby visible humans.
-    out = np.full((max_humans, 2), 15.0, dtype=np.float32)
-    if agent.belief is None:
+class HumanSlots:
+    """The people one robot tracks, each in the slot it first took, unseen ones moved on at their last seen velocity."""
+
+    def __init__(self, size: int) -> None:
+        self._ids: list[int | None] = [None] * size
+        self._states = np.tile(np.array([_ABSENT, _ABSENT, 0.0, 0.0]), (size, 1))
+
+    def update(self, agent: BaseAgent, elapsed: float) -> None:
+        """Take in the nearest people in view, elapsed seconds after the last update."""
+        self._states[:, :2] += self._states[:, 2:] * elapsed
+        observed = agent.belief.observed_agents if agent.belief is not None else []
+        rx, ry = agent.state.pose.x, agent.state.pose.y
+        people = [ob for ob in observed if ob.agent_id != agent.state.agent_id]
+        nearest = sorted(people, key=lambda ob: (ob.pose.x - rx) ** 2 + (ob.pose.y - ry) ** 2)[: len(self._ids)]
+        seen = {ob.agent_id for ob in nearest}
+        free = sorted((slot for slot, held in enumerate(self._ids) if held not in seen), key=lambda slot: self._ids[slot] is not None)
+        for ob in nearest:
+            if ob.agent_id not in self._ids:
+                self._ids[free.pop(0)] = ob.agent_id
+            self._states[self._ids.index(ob.agent_id)] = (ob.pose.x, ob.pose.y, *ob.velocity)
+
+    def edges(self, agent: BaseAgent) -> np.ndarray:
+        """Vectors from the robot to each slot's person, (_ABSENT, _ABSENT) for a slot nobody took yet."""
+        out = np.full((len(self._ids), 2), _ABSENT, dtype=np.float32)
+        held = np.array([i is not None for i in self._ids])
+        out[held] = self._states[held, :2] - (agent.state.pose.x, agent.state.pose.y)
         return out
-    rx = agent.state.pose.x
-    ry = agent.state.pose.y
-    self_id = agent.state.agent_id
-    pairs: list[tuple[float, float, float]] = []
-    for ob in agent.belief.observed_agents:
-        if ob.agent_id == self_id:
-            continue
-        dx = ob.pose.x - rx
-        dy = ob.pose.y - ry
-        pairs.append((dx * dx + dy * dy, dx, dy))
-    pairs.sort(key=lambda t: t[0])
-    for i, (_, dx, dy) in enumerate(pairs[:max_humans]):
-        out[i, 0] = dx
-        out[i, 1] = dy
-    return out

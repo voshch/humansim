@@ -12,7 +12,7 @@ from arena_humansim.core.agents import BaseAgent
 from arena_humansim.utils.types import Pose2D
 
 from ..base import RobotPolicy, fetch_to_disk, load_checkpoint, policy_cache_dir
-from .obs import build_robot_node, build_spatial_edges, build_temporal_edge
+from .obs import HumanSlots, build_robot_node, build_temporal_edge
 
 if TYPE_CHECKING:
     from torch import Tensor
@@ -60,6 +60,7 @@ class DSRNNPlanner(RobotPolicy):
         self._hidden: dict[int, dict[str, Tensor]] = {}
         self._desired_v: dict[int, float] = {}
         self._theta: dict[int, float] = {}
+        self._slots: dict[int, HumanSlots] = {}
 
     def apply_policy_params(self, params_json: str) -> None:
         if not params_json:
@@ -160,6 +161,7 @@ class DSRNNPlanner(RobotPolicy):
             self._hidden.clear()
             self._desired_v.clear()
             self._theta.clear()
+            self._slots.clear()
             return {}
 
         self._ensure_model()
@@ -180,7 +182,9 @@ class DSRNNPlanner(RobotPolicy):
 
             robot_node = build_robot_node(agent, goal, theta)
             temporal_edge = build_temporal_edge(agent)
-            spatial_edges = build_spatial_edges(agent, _TRAINING_HUMAN_NUM)
+            slots = self._slots.setdefault(aid, HumanSlots(_TRAINING_HUMAN_NUM))
+            slots.update(agent, dt)
+            spatial_edges = slots.edges(agent)
 
             rn_t = torch.from_numpy(robot_node).to(self._device).view(1, 1, 7)
             te_t = torch.from_numpy(temporal_edge).to(self._device).view(1, 1, 2)
@@ -210,6 +214,7 @@ class DSRNNPlanner(RobotPolicy):
                 del self._hidden[aid]
                 self._desired_v.pop(aid, None)
                 self._theta.pop(aid, None)
+                self._slots.pop(aid, None)
         return out
 
 
