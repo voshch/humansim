@@ -30,6 +30,10 @@ _ATTENTION_DIMS = [100, 100, 1]
 _WITH_GLOBAL_STATE = False
 
 _DEFAULT_GAMMA = 0.9
+_COLLISION_REWARD = -0.25
+_GOAL_REWARD = 1.0
+_DISCOMFORT_DIST = 0.2
+_DISCOMFORT_FACTOR = 0.5
 _DEFAULT_SPEED_SAMPLES = 5
 _DEFAULT_ROTATION_SAMPLES = 16
 _DEFAULT_DEFAULT_RADIUS = 0.3
@@ -46,7 +50,7 @@ class SARLPlanner(RobotPolicy):
     Loads the upstream LeeKeyu/sarl_star `rl_model.pth` checkpoint into a vanilla
     CrowdNav ValueNetwork and selects each step's action by enumerating a holonomic
     speed/rotation grid, propagating one time_step, and picking the argmax of the
-    predicted next-state value."""
+    step's reward plus the discounted next-state value."""
 
     bypasses_kinematic_constraints: bool = True
     needs_global_subgoal: bool = True
@@ -275,9 +279,19 @@ class SARLPlanner(RobotPolicy):
 
         rotated = rotate(joint.reshape(-1, 14)).reshape(n_actions, n_humans, 13)
         with torch.no_grad():
-            values = self._model(torch.from_numpy(rotated).to(self._device))
-        best_idx = int(values.view(-1).argmax().item())
+            next_values = self._model(torch.from_numpy(rotated).to(self._device)).view(-1).cpu().numpy()
+        values = _step_reward(next_self, next_humans, self._time_step) + self._gamma ** (self._time_step * self_arr[7]) * next_values
+        best_idx = int(values.argmax())
         return float(actions[best_idx, 0]), float(actions[best_idx, 1])
+
+
+def _step_reward(next_self: np.ndarray, next_humans: np.ndarray, time_step: float) -> np.ndarray:
+    """CrowdNav's reward of each candidate next state (rows of the full state) among the humans' next states."""
+    gaps = np.hypot(next_self[:, None, 0] - next_humans[None, :, 0], next_self[:, None, 1] - next_humans[None, :, 1]) - next_self[:, None, 4] - next_humans[None, :, 4]
+    dmin = gaps.min(axis=1)
+    at_goal = np.hypot(next_self[:, 0] - next_self[:, 5], next_self[:, 1] - next_self[:, 6]) < next_self[:, 4]
+    discomfort = np.where(dmin < _DISCOMFORT_DIST, (dmin - _DISCOMFORT_DIST) * _DISCOMFORT_FACTOR * time_step, 0.0)
+    return np.where(dmin < 0.0, _COLLISION_REWARD, np.where(at_goal, _GOAL_REWARD, discomfort))
 
 
 if __name__ == "__main__":
