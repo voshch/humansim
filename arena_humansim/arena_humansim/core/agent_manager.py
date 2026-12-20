@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import array
+import itertools
 import math
+import statistics
 import time
 from collections import deque
 from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
@@ -66,6 +68,7 @@ from rclpy.clock import Clock as RclClock
 from rclpy.clock import ClockType
 from rclpy.parameter import Parameter
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from rclpy.timer import Timer
 from rosgraph_msgs.msg import Clock
 from std_msgs.msg import Header
 
@@ -208,6 +211,8 @@ _EXTERNAL_ADOPT_RADIUS = 1.0
 _EXTERNAL_VELOCITY_WINDOW_S = 0.2
 _EXTERNAL_MAX_SPEED = 10.0
 _START_CLOCK_MAX_LAG_TICKS = 4
+_WORLD_STATE_HISTORY = 32
+_WORLD_STATE_TIMEOUT_S = 5.0
 
 
 @attrs.frozen
@@ -595,7 +600,13 @@ class AgentManager(TimeNode):
             self._world_state_callback,
             10,
         )
-        self._latest_world_state: AgentStatesMsg | None = None
+        self._world_states: deque[tuple[int, AgentStatesMsg]] = deque(maxlen=_WORLD_STATE_HISTORY)
+        self._world_state_taken_ns: int | None = None
+        self._world_state_silent = False
+        self._world_states_missed = 0
+        self._world_state_timer: Timer | None = None
+        self._held_clock: Clock | None = None
+        self._tick_due_ns: int | None = None
 
         self._spawn_srv = self.create_service(
             SpawnAgents,
@@ -2293,9 +2304,12 @@ class AgentManager(TimeNode):
             self._last_clock_ns = max(self._last_clock_ns, now_ns)
             return
         self._last_clock_ns = now_ns
+        if self._hold_for_world_state(msg, self._subsystem_epoch_ns + (covered - 1) * dt_ns):
+            return
         t0 = time.perf_counter()
         for _ in range(owed):
             self._sim_time_ns = self._tick_count * dt_ns
+            self._tick_due_ns = self._subsystem_epoch_ns + self._sim_time_ns
             self.tick()
             self._accumulated_spawned.extend(self._last_spawned_ids)
             self._accumulated_despawned.extend(self._last_despawned_ids)
@@ -2310,6 +2324,7 @@ class AgentManager(TimeNode):
     def _hold_clock(self) -> None:
         """Startup, a reset or a remove-all just set the tick count back: with `start_on_request` no tick runs until start_clock."""
         self._start_epoch_ns = None
+        self._release_clock()
         self._clock_held = self._mode == MODE_SUBSYSTEM and bool(self.get_parameter("start_on_request").value)
 
     def _start_clock_callback(
@@ -2375,15 +2390,66 @@ class AgentManager(TimeNode):
         self._pool.vel[idx] = 0.0
         self._pool.prev_vel[idx] = 0.0
 
+    def _hold_for_world_state(self, msg: Clock, due_ns: int) -> bool:
+        """Keep the clock `msg` back while a newer world_state for a tick at `due_ns` is still under way."""
+        if self._world_state_silent or not self._world_state_owed(due_ns):
+            self._release_clock()
+            return False
+        self._held_clock = msg
+        if self._world_state_timer is None:
+            self._world_state_timer = self.create_timer(_WORLD_STATE_TIMEOUT_S, self._world_state_missing, clock=RclClock(clock_type=ClockType.STEADY_TIME))
+        return True
+
+    def _world_state_owed(self, due_ns: int) -> bool:
+        stamps = [stamp for stamp, _ in self._world_states]
+        if len(stamps) < 3:
+            return False
+        gap = statistics.median(b - a for a, b in itertools.pairwise(stamps))
+        return stamps[-1] + 1.01 * gap < due_ns
+
+    def _release_clock(self) -> Clock | None:
+        held, self._held_clock = self._held_clock, None
+        if self._world_state_timer is not None:
+            self.destroy_timer(self._world_state_timer)
+            self._world_state_timer = None
+        return held
+
+    def _world_state_missing(self) -> None:
+        """Tick without the world_state that never came, and hold no tick until the feed is back."""
+        self._world_state_silent = True
+        self._world_states_missed += 1
+        self._logger.warning(f"no world_state for tick {self._tick_count} within {_WORLD_STATE_TIMEOUT_S} s, ticking on the one before ({self._world_states_missed} so far)")
+        if (held := self._release_clock()) is not None:
+            self._subsystem_timer_callback(held)
+
     def _world_state_callback(self, msg: AgentStatesMsg):
-        self._latest_world_state = msg
+        stamp_ns = msg.header.stamp.sec * 1_000_000_000 + msg.header.stamp.nanosec
+        if self._world_states and stamp_ns < self._world_states[-1][0]:
+            self._world_states.clear()
+        elif self._world_states and stamp_ns == self._world_states[-1][0]:
+            self._world_states.pop()
+        if self._world_state_taken_ns is not None and stamp_ns <= self._world_state_taken_ns:
+            self._world_state_taken_ns = None
+        self._world_states.append((stamp_ns, msg))
+        self._world_state_silent = False
+        if self._held_clock is not None:
+            self._subsystem_timer_callback(self._held_clock)
+
+    def _take_world_state(self) -> AgentStatesMsg | None:
+        """The newest world_state stamped up to the tick, outside subsystem mode the newest one, None when it was taken already."""
+        due = self._tick_due_ns
+        stamp, msg = next(((s, m) for s, m in reversed(self._world_states) if due is None or s <= due), (None, None))
+        if stamp is None or stamp == self._world_state_taken_ns:
+            return None
+        self._world_state_taken_ns = stamp
+        return msg
 
     def _consume_world_state(self) -> WorldState:
         world: WorldState = {}
-        if self._latest_world_state is not None:
-            stamp = self._latest_world_state.header.stamp
+        if (world_state := self._take_world_state()) is not None:
+            stamp = world_state.header.stamp
             now = stamp.sec + stamp.nanosec * 1e-9
-            for agent_msg in self._latest_world_state.agents:
+            for agent_msg in world_state.agents:
                 world[agent_msg.agent_id] = WorldAgentState(
                     pose=Pose2D(
                         x=agent_msg.pose.x,
@@ -2393,7 +2459,6 @@ class AgentManager(TimeNode):
                     velocity=(agent_msg.velocity.x, agent_msg.velocity.y),
                 )
                 self._ingest_external_agent(agent_msg, now)
-            self._latest_world_state = None
         self._expire_external_entities()
         self._apply_external_velocity_pins()
         return world

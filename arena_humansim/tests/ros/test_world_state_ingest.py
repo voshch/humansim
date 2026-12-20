@@ -344,3 +344,24 @@ def test_ghost_spawn_unchanged_alongside_bound_agent(system: RosTestSystem) -> N
     published = set(manager._build_agent_frame().agent_id)
     assert ped_aid in published
     assert ghost.agent_id not in published
+
+
+def test_a_tick_takes_the_world_state_stamped_up_to_it(system: RosTestSystem) -> None:
+    manager = system.manager
+    for step in range(1, 5):
+        manager._world_state_callback(_world_state([(_EXT_ID, float(step), 0.0, 0.0, 0.3)], stamp_ms=33 * step))
+    manager._tick_due_ns = 100_000_000
+    try:
+        manager.tick()
+        idx = manager._pool._id_to_idx[manager._external_entities[_EXT_ID].agent_id]
+        assert manager._pool.pos[idx, 0] == pytest.approx(3.0)
+    finally:
+        manager._tick_due_ns = None
+
+
+@pytest.mark.parametrize(("due_ms", "owed"), [(132, False), (150, False), (165, False), (166, True), (200, True)])
+def test_a_tick_waits_only_for_a_world_state_due_before_it(system: RosTestSystem, due_ms: int, owed: bool) -> None:
+    manager = system.manager
+    for step in range(1, 5):
+        manager._world_state_callback(_world_state([(_EXT_ID, float(step), 0.0, 0.0, 0.3)], stamp_ms=33 * step))
+    assert manager._world_state_owed(due_ms * 1_000_000) is owed
