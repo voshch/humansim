@@ -73,7 +73,7 @@ def synthesize_lidar(
     neighbors_xy: np.ndarray,
     neighbors_radius: np.ndarray,
     num_beams: int = NUM_BEAMS,
-    max_range: float = 6.0,
+    max_range: float = SCAN_MAX,
     fov_rad: float = SCAN_FOV,
 ) -> np.ndarray:
     """720-beam scan, counterclockwise from yaw - fov/2 to yaw + fov/2, 0 for a beam with no return within max_range."""
@@ -210,7 +210,7 @@ def assemble_observation(
     scan_history: ScanHistory,
     agent_id: int,
     num_beams: int = NUM_BEAMS,
-    max_range: float = 6.0,
+    max_range: float = SCAN_MAX,
     fov_rad: float = SCAN_FOV,
 ) -> tuple[np.ndarray, float]:
     """Returns (flat 19202 obs, min forward-cone scan distance for stop-gate)."""

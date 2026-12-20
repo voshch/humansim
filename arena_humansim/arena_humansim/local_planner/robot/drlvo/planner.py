@@ -13,6 +13,7 @@ from ..base import RobotPolicy, fetch_to_disk, policy_cache_dir
 from .obs import (
     NUM_BEAMS,
     OBS_FLAT,
+    SCAN_MAX,
     ScanHistory,
     assemble_observation,
 )
@@ -42,7 +43,7 @@ class DRLVOPlanner(RobotPolicy):
         checkpoint_path: str = "",
         device: str = "cpu",
         num_beams: int = NUM_BEAMS,
-        max_range: float = 6.0,
+        max_range: float = SCAN_MAX,
         grid_size: int = 80,
         grid_extent: float = 12.0,
         seed: int = 0,

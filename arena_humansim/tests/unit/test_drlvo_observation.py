@@ -36,3 +36,7 @@ def test_only_people_in_the_front_quarter_hold_the_robot(bearing: float, gated: 
     near = AgentState(agent_id=2, pose=Pose2D(x=0.7 * math.cos(a), y=0.7 * math.sin(a), theta=0.0), velocity=(0.0, 0.0), desired_velocity=1.0)
     _, min_scan = assemble_observation(0.0, 0.0, 0.0, (5.0, 0.0), *NO_WALLS, [near], 0.35, ScanHistory(), 1)
     assert (min_scan <= 0.4) == gated
+
+
+def test_a_person_returns_as_far_as_the_training_lidar_reached() -> None:
+    assert _scan(0.0, [(25.0, 0.0)])[360] == pytest.approx(24.65, abs=0.01)
