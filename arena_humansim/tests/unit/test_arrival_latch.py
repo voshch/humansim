@@ -4,14 +4,12 @@ from collections.abc import Callable
 
 import numpy as np
 
-from arena_humansim.core.agent_manager import arrival_damp_step, arrival_latch_step
+from arena_humansim.core.agent_manager import arrival_latch_step
 from arena_humansim.core.pool import AgentPool
 from arena_humansim.utils.types import Pose2D
 
 R_ENTER = 0.15
 R_EXIT = 0.30
-TAU_BRAKE = 0.15
-DT = 0.05
 
 
 def _set_terminal(pool: AgentPool, aid: int, x: float, y: float) -> None:
@@ -155,50 +153,9 @@ def test_no_latch_on_near_subgoal_when_terminal_far(pool_with_agents: Callable[.
     assert pool.goal_pos[0, 0] == 2.10
 
 
-def test_damp_decays_latched_velocity(pool_with_agents: Callable[..., AgentPool]) -> None:
-    pool = pool_with_agents(n=1)
-    pool.latched[0] = True
-    pool.vel[0] = [0.4, 0.3]
-
-    arrival_damp_step(pool, DT, TAU_BRAKE)
-
-    decay = float(np.exp(-DT / TAU_BRAKE))
-    assert pool.vel[0, 0] == 0.4 * decay
-    assert pool.vel[0, 1] == 0.3 * decay
-
-
-def test_damp_leaves_unlatched_velocity(pool_with_agents: Callable[..., AgentPool]) -> None:
-    pool = pool_with_agents(n=1)
-    pool.latched[0] = False
-    pool.vel[0] = [0.4, 0.3]
-
-    arrival_damp_step(pool, DT, TAU_BRAKE)
-
-    assert pool.vel[0, 0] == 0.4
-    assert pool.vel[0, 1] == 0.3
-
-
-def test_damp_mixed_latched_and_moving(pool_with_agents: Callable[..., AgentPool]) -> None:
-    pool = pool_with_agents(n=3)
-    pool.latched[0] = True
-    pool.latched[1] = False
-    pool.latched[2] = True
-    pool.vel[0] = [1.0, 0.0]
-    pool.vel[1] = [1.0, 0.0]
-    pool.vel[2] = [0.0, 1.0]
-
-    arrival_damp_step(pool, DT, TAU_BRAKE)
-
-    decay = float(np.exp(-DT / TAU_BRAKE))
-    assert pool.vel[0, 0] == 1.0 * decay
-    assert pool.vel[1, 0] == 1.0
-    assert pool.vel[2, 1] == 1.0 * decay
-
-
 def test_empty_pool_is_noop(pool_empty: Callable[..., AgentPool]) -> None:
     pool = pool_empty(capacity=8)
     arrival_latch_step(pool, R_ENTER, R_EXIT)
-    arrival_damp_step(pool, DT, TAU_BRAKE)
     assert pool.n == 0
 
 

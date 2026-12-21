@@ -241,7 +241,6 @@ Config format and stage semantics: [`config/benchmark/README.md`](arena_humansim
 | `waypoint_threshold` | `0.1` | Distance (m) at which a waypoint counts as reached |
 | `min_speed_for_heading` | `0.1` | Speed (m/s) below which an agent keeps its heading |
 | `arrival_r_enter`, `arrival_r_exit` | `0.15`, `0.30` | Radii (m) at which an agent latches onto its goal and releases it |
-| `arrival_tau_brake` | `0.15` | Braking time constant (s) of a latched agent, at least `dt` |
 | `zone_wait_timeout` | `30.0` | Sim time (s) after reaching a teleport zone's wait pose or taking a spot before a rider not yet teleported leaves the zone and is routed again |
 | `zone_let_out_timeout` | `10.0` | Sim time (s) of an open zone that a waiting rider leaves to those getting out before it boards anyway, `0` boards at once |
 | `profile_phases`, `profile_interval` | `false`, `0` | Time the tick phases, log the profile every N ticks |
@@ -275,7 +274,7 @@ A `set_parameters` call on a running node is validated and stored at once and ta
 | `global_planner.inflation_radius`, `global_planner.resolution`, `global_planner.comfort_radius` | The planner rebuilds its grid or mesh from the current walls and drops cached paths |
 | `global_planner`, `local_planner` | The module is created on first use and gets the current walls and pool. An unknown module name is rejected at the set |
 | `local_planner.<key>` | Mean of a local planner param (`relaxation_time`, `repulsion_strength`, ...). It replaces the mean of the agent type and keeps its spread. `0` leaves the agent type's own value. Declared for the keys of the startup planner and of every planner selected through `local_planner` |
-| `waypoint_threshold`, `min_speed_for_heading`, `arrival_r_enter`, `arrival_r_exit`, `arrival_tau_brake`, `zone_wait_timeout`, `zone_let_out_timeout`, `force_local_planner`, `profile_phases`, `profile_interval` | The node re-reads them. `arrival_r_enter` must stay below `arrival_r_exit` |
+| `waypoint_threshold`, `min_speed_for_heading`, `arrival_r_enter`, `arrival_r_exit`, `zone_wait_timeout`, `zone_let_out_timeout`, `force_local_planner`, `profile_phases`, `profile_interval` | The node re-reads them. `arrival_r_enter` must stay below `arrival_r_exit` |
 | `publish_markers` | The marker level changes. `0` deletes the published markers |
 | `start_on_request` | Nothing at a soft `reset`. The next plain `reset` or `remove_agents` with no ids holds the clock (`true`) or takes the first `dt` grid time at or after the next `/clock` as the epoch (`false`). `false` also releases a clock held now, the first `dt` grid time at or after its next `/clock` is the epoch |
 | `seed` | Nothing at a soft `reset`, which keeps the RNG. The next plain `reset` or `remove_agents` with no ids re-roots every stream on it, so the next crowd draws as a first crowd with that seed does |

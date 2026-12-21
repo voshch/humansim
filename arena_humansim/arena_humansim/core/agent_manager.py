@@ -182,7 +182,6 @@ _TUNABLE_PARAMS = frozenset(
         "min_speed_for_heading",
         "arrival_r_enter",
         "arrival_r_exit",
-        "arrival_tau_brake",
         "zone_wait_timeout",
         "zone_let_out_timeout",
         "profile_phases",
@@ -327,17 +326,6 @@ def arrival_latch_step(pool: AgentPool, r_enter: float, r_exit: float) -> None:
 
     pool.goal_pos[:n] = np.where(new_latched[:, None], pos, goal)
     pool.has_goal[:n] = has_goal & (~new_latched)
-
-
-def arrival_damp_step(pool: AgentPool, dt: float, tau_brake: float) -> None:
-    n = pool.n
-    if n == 0:
-        return
-    latched = pool.latched[:n]
-    if not np.any(latched):
-        return
-    decay = float(np.exp(-dt / tau_brake))
-    pool.vel[:n] = np.where(latched[:, None], pool.vel[:n] * decay, pool.vel[:n])
 
 
 PRONE_RADIUS = 0.9  # half a body length, the disc a lying agent occupies
@@ -836,10 +824,6 @@ class AgentManager(TimeNode):
         self._min_speed_for_heading = self._float_param("min_speed_for_heading")
         self._arrival_r_enter = float(self._float_param("arrival_r_enter"))
         self._arrival_r_exit = float(self._float_param("arrival_r_exit"))
-        self._arrival_tau_brake = float(self._float_param("arrival_tau_brake"))
-        if self._arrival_tau_brake < self._dt:
-            self._logger.warning(f"arrival_tau_brake ({self._arrival_tau_brake}) < dt ({self._dt}), clamping to dt")
-            self._arrival_tau_brake = float(self._dt)
         self._zone_wait_ticks = max(1, int(round(self._float_param("zone_wait_timeout") / self._dt)))
         self._zone_let_out_ticks = max(0, int(round(self._float_param("zone_let_out_timeout") / self._dt)))
         self._profile_phases = self.get_parameter("profile_phases").value
@@ -1816,7 +1800,6 @@ class AgentManager(TimeNode):
         self._phase_end("interactions", t0)
 
         t0 = time.perf_counter()
-        self._apply_arrival_damp(pool)
         self._apply_kinematic_constraints_vectorized(pool)
         self._locomotion.constrain(pool, self._dt, self._provides_heading_mask(pool))
         self._apply_external_velocity_pins()
@@ -1916,9 +1899,6 @@ class AgentManager(TimeNode):
             idx = pool._id_to_idx.get(aid)
             if idx is not None:
                 pool.desired_vel[idx] = speed
-
-    def _apply_arrival_damp(self, pool: AgentPool) -> None:
-        arrival_damp_step(pool, dt=self._dt, tau_brake=self._arrival_tau_brake)
 
     def _apply_kinematic_constraints_vectorized(self, pool: AgentPool) -> None:
         n = pool.n
