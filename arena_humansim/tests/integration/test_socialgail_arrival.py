@@ -29,10 +29,9 @@ pytestmark = pytest.mark.skipif(_TORCH >= Version("2.16") and _PYG <= Version("2
 _GOAL = (8.0, 0.0)
 
 
-@pytest.mark.parametrize("tau_brake", [0.15, 2.0])
-def test_released_model_latches_and_stands_on_a_goal_8_m_ahead(manager_factory: Callable[..., AgentManager], minimal_scenario: ScenarioConfig, tau_brake: float) -> None:
-    params = [Parameter("local_planner", Parameter.Type.STRING, "socialgail"), Parameter("arrival_tau_brake", Parameter.Type.DOUBLE, tau_brake)]
-    mgr = manager_factory(minimal_scenario, node_name=f"socialgail_arrival_{int(tau_brake * 100)}", extra_params=params)
+def test_released_model_latches_and_stands_on_a_goal_8_m_ahead(manager_factory: Callable[..., AgentManager], minimal_scenario: ScenarioConfig) -> None:
+    params = [Parameter("local_planner", Parameter.Type.STRING, "socialgail")]
+    mgr = manager_factory(minimal_scenario, node_name="socialgail_arrival", extra_params=params)
     msg = AgentStateMsg(agent_type="adult", desired_velocity=1.3)
     msg.pose = RosPose2D(x=0.0, y=0.0, theta=0.0)
     msg.waypoints = WaypointsMsg(points=[WaypointMsg(pose=RosPose2D(x=_GOAL[0], y=_GOAL[1], theta=0.0))], mode=WaypointsMsg.MODE_ONCE)

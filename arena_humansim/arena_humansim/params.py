@@ -41,7 +41,6 @@ WAYPOINT_THRESHOLD = Param[float]("waypoint_threshold", 0.1, "Distance in meters
 MIN_SPEED_FOR_HEADING = Param[float]("min_speed_for_heading", 0.1, "Speed in m/s below which an agent keeps its heading.")
 ARRIVAL_R_ENTER = Param[float]("arrival_r_enter", 0.15, "Radius in meters at which an agent latches onto its goal, must be positive and below arrival_r_exit.")
 ARRIVAL_R_EXIT = Param[float]("arrival_r_exit", 0.30, "Radius in meters at which a latched agent releases its goal.")
-ARRIVAL_TAU_BRAKE = Param[float]("arrival_tau_brake", 0.15, "Braking time constant in seconds of a latched agent, at least dt.")
 ZONE_WAIT_TIMEOUT = Param[float]("zone_wait_timeout", 30.0, "Sim seconds after reaching a teleport zone's wait pose or taking a spot before a rider not yet teleported leaves the zone and is routed again.")
 ZONE_LET_OUT_TIMEOUT = Param[float]("zone_let_out_timeout", 10.0, "Sim seconds of an open zone that a waiting rider leaves to those getting out before it boards anyway (0 = board at once).")
 PUBLISH_MARKERS = Param[int]("publish_markers", 0, "RViz marker level: 0 = off, 1 = infrastructure, labels and interactions, 2 = full.", constraint=Range(0, 2))
@@ -87,7 +86,6 @@ AGENT_MANAGER_PARAMS = (
     MIN_SPEED_FOR_HEADING,
     ARRIVAL_R_ENTER,
     ARRIVAL_R_EXIT,
-    ARRIVAL_TAU_BRAKE,
     ZONE_WAIT_TIMEOUT,
     ZONE_LET_OUT_TIMEOUT,
     PUBLISH_MARKERS,

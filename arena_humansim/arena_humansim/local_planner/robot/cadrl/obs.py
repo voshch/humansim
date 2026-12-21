@@ -21,6 +21,7 @@ def build_observation(
     max_other_agents: int,
     default_other_radius: float = 0.3,
 ) -> tuple[np.ndarray, np.ndarray, int]:
+    """Normalized host vector, the nearest agents in view from the farthest to the nearest, and their number."""
     px = agent.state.pose.x
     py = agent.state.pose.y
     vx, vy = agent.state.velocity
@@ -67,7 +68,7 @@ def build_observation(
         cands.append((dist_2_other, feat))
 
     cands.sort(key=lambda kv: kv[0])
-    cands = cands[:max_other_agents]
+    cands = cands[:max_other_agents][::-1]
 
     other_seq = np.zeros((max_other_agents, 7), dtype=np.float32)
     for i, (_, feat) in enumerate(cands):

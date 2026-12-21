@@ -11,9 +11,6 @@ if TYPE_CHECKING:
 
 # Upstream constants from drl_vo_nav (drl_vo/src/cnn_data_pub.py + drl_vo_inference.py).
 # Ped grid: 80x80 over x in [0, 20] m forward, y in [-10, 10] m lateral, bin 0.25 m, 2 channels (vx, vy).
-# Scan: 720 beams sampled (upstream slices [180:900] from a 1080-beam 270-deg Hokuyo); we synthesize
-#   720 beams over `lidar_fov_deg` (default 360 deg). Stack of 10 frames, pooled to 20x80, repmat to
-#   1x80x80, flat 6400.
 # Goal: (gx, gy) in robot frame.
 # Total flat obs: 12800 + 6400 + 2 = 19202.
 PED_GRID_CHANNELS = 2
@@ -27,6 +24,7 @@ NUM_BEAMS = 720
 NUM_TP = 10
 SCAN_POOL_BIN = 9  # 720 / 80
 SCAN_REPMAT = 4
+SCAN_FOV = np.pi
 
 PED_FLAT = PED_GRID_CHANNELS * PED_GRID_SIZE * PED_GRID_SIZE  # 12800
 SCAN_FLAT = 2 * NUM_TP * PED_GRID_SIZE * SCAN_REPMAT  # 6400
@@ -75,10 +73,10 @@ def synthesize_lidar(
     neighbors_xy: np.ndarray,
     neighbors_radius: np.ndarray,
     num_beams: int = NUM_BEAMS,
-    max_range: float = 6.0,
-    fov_rad: float = 2.0 * np.pi,
+    max_range: float = SCAN_MAX,
+    fov_rad: float = SCAN_FOV,
 ) -> np.ndarray:
-    """720-beam scan (clockwise from yaw - fov/2 to yaw + fov/2). Returns ranges in [0, max_range]."""
+    """720-beam scan, counterclockwise from yaw - fov/2 to yaw + fov/2, 0 for a beam with no return within max_range."""
     if num_beams <= 0:
         return np.empty(0, dtype=np.float32)
 
@@ -91,7 +89,7 @@ def synthesize_lidar(
     cos_a = np.cos(angles)
     sin_a = np.sin(angles)
 
-    out = np.full(num_beams, max_range, dtype=np.float64)
+    out = np.full(num_beams, np.inf, dtype=np.float64)
 
     n_walls = walls_p1.shape[0]
     if n_walls > 0:
@@ -113,7 +111,7 @@ def synthesize_lidar(
         u = u_num / denom_safe
 
         hit = valid & (t >= 0.0) & (t <= max_range) & (u >= 0.0) & (u <= 1.0)
-        t_masked = np.where(hit, t, max_range)
+        t_masked = np.where(hit, t, np.inf)
         wall_min = t_masked.min(axis=1)
         out = np.minimum(out, wall_min)
 
@@ -130,11 +128,11 @@ def synthesize_lidar(
         sqrt_disc = np.sqrt(np.where(valid, disc, 0.0))
         t_near = proj - sqrt_disc
         hit = valid & (t_near >= 0.0) & (t_near <= max_range)
-        t_masked = np.where(hit, t_near, max_range)
+        t_masked = np.where(hit, t_near, np.inf)
         ped_min = t_masked.min(axis=1)
         out = np.minimum(out, ped_min)
 
-    return out.astype(np.float32)
+    return np.where(np.isfinite(out), out, 0.0).astype(np.float32)
 
 
 def _pool_scan_stack(scan_stack: np.ndarray) -> np.ndarray:
@@ -212,8 +210,8 @@ def assemble_observation(
     scan_history: ScanHistory,
     agent_id: int,
     num_beams: int = NUM_BEAMS,
-    max_range: float = 6.0,
-    fov_rad: float = 2.0 * np.pi,
+    max_range: float = SCAN_MAX,
+    fov_rad: float = SCAN_FOV,
 ) -> tuple[np.ndarray, float]:
     """Returns (flat 19202 obs, min forward-cone scan distance for stop-gate)."""
     if neighbors:
@@ -245,9 +243,6 @@ def assemble_observation(
     scan_stack = scan_history.push(agent_id, scan)
     scan_pooled = _pool_scan_stack(scan_stack)
 
-    # Forward-cone min for the upstream stop-gate. Upstream pulls scan[-540:-180] from a 1080
-    # buffer of 720 beams * 10 frames; for our 720-beam stack, take a centered 360-beam slice
-    # of the most recent frame.
     last = scan_stack[-1]
     cone_lo = num_beams // 4
     cone_hi = (3 * num_beams) // 4

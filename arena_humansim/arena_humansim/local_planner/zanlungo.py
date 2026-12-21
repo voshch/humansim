@@ -14,6 +14,7 @@ from .force import GOAL, INF, SOCIAL, WALL, ForcePlanner, WallGridArgs, near_wal
 
 _EPS = 1e-6
 _WALL_QUERY_RANGE = 5.0
+_DIVERGING_COS = 1e-6
 
 _TAU, _MASS, _A, _A_WALL, _B = range(5)
 
@@ -152,12 +153,11 @@ def _zanlungo_kernel(
             rvy = vy - vel[j, 1]
             ox = x - pos[j, 0] + rvx * t_i
             oy = y - pos[j, 1] + rvy * t_i
-            if ox * rvx + oy * rvy > 0.0:
-                continue
             d = math.hypot(ox, oy)
-            if d < _EPS:
+            rel_speed = math.hypot(rvx, rvy)
+            if d < _EPS or ox * rvx + oy * rvy > _DIVERGING_COS * d * rel_speed:
                 continue
-            mag = a * math.hypot(rvx, rvy) / t_i * math.exp(-(d - r - radius[j]) / b)
+            mag = a * rel_speed / t_i * math.exp(-(d - r - radius[j]) / b)
             fx += mag * ox / d
             fy += mag * oy / d
         out[i, SOCIAL, 0] = fx / mass

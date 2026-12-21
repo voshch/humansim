@@ -12,7 +12,7 @@ from arena_humansim.core.agents import BaseAgent
 from arena_humansim.utils.types import Pose2D
 
 from ..base import RobotPolicy, fetch_to_disk, load_checkpoint, policy_cache_dir
-from .obs import build_robot_node, build_spatial_edges, build_temporal_edge
+from .obs import HumanSlots, build_robot_node, build_temporal_edge
 
 if TYPE_CHECKING:
     from torch import Tensor
@@ -26,6 +26,7 @@ _TRAINING_HUMAN_NUM = 5
 _TRAINING_TIME_STEP = 0.1
 _DELTA_V_CLIP = 0.1
 _DELTA_THETA_CLIP = 0.1
+_EPS = 1e-9
 
 
 class DSRNNPlanner(RobotPolicy):
@@ -60,6 +61,9 @@ class DSRNNPlanner(RobotPolicy):
         self._hidden: dict[int, dict[str, Tensor]] = {}
         self._desired_v: dict[int, float] = {}
         self._theta: dict[int, float] = {}
+        self._slots: dict[int, HumanSlots] = {}
+        self._command: dict[int, tuple[float, float]] = {}
+        self._hold: dict[int, float] = {}
 
     def apply_policy_params(self, params_json: str) -> None:
         if not params_json:
@@ -160,6 +164,9 @@ class DSRNNPlanner(RobotPolicy):
             self._hidden.clear()
             self._desired_v.clear()
             self._theta.clear()
+            self._slots.clear()
+            self._command.clear()
+            self._hold.clear()
             return {}
 
         self._ensure_model()
@@ -174,13 +181,21 @@ class DSRNNPlanner(RobotPolicy):
             goal = global_goals.get(aid)
             if goal is None:
                 out[aid] = (0.0, 0.0)
+                self._hold.pop(aid, None)
                 continue
+            if self._hold.get(aid, 0.0) > _EPS:
+                self._hold[aid] -= dt
+                out[aid] = self._command[aid]
+                continue
+            self._hold[aid] = _TRAINING_TIME_STEP - dt
 
             hxs, desired_v, theta = self._get_or_init_state(agent)
 
             robot_node = build_robot_node(agent, goal, theta)
             temporal_edge = build_temporal_edge(agent)
-            spatial_edges = build_spatial_edges(agent, _TRAINING_HUMAN_NUM)
+            slots = self._slots.setdefault(aid, HumanSlots(_TRAINING_HUMAN_NUM))
+            slots.update(agent, max(_TRAINING_TIME_STEP, dt))
+            spatial_edges = slots.edges(agent)
 
             rn_t = torch.from_numpy(robot_node).to(self._device).view(1, 1, 7)
             te_t = torch.from_numpy(temporal_edge).to(self._device).view(1, 1, 2)
@@ -203,13 +218,16 @@ class DSRNNPlanner(RobotPolicy):
 
             vx = new_desired_v * math.cos(new_theta)
             vy = new_desired_v * math.sin(new_theta)
-            out[aid] = (vx, vy)
+            out[aid] = self._command[aid] = (vx, vy)
 
         for aid in list(self._hidden.keys()):
             if aid not in alive:
                 del self._hidden[aid]
                 self._desired_v.pop(aid, None)
                 self._theta.pop(aid, None)
+                self._slots.pop(aid, None)
+                self._command.pop(aid, None)
+                self._hold.pop(aid, None)
         return out
 
 

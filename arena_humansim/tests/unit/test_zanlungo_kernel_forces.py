@@ -91,6 +91,16 @@ def test_passing_neighbor_force_uses_time_of_closest_approach(pool_empty: Callab
     assert out[0, SOCIAL] == pytest.approx((0.0, -p[_A] * 1.0 / 2.0 * math.exp(-0.5 / p[_B]) / p[_MASS]))
 
 
+def test_every_passing_neighbor_acts_at_its_closest_approach(pool_empty: Callable[..., AgentPool], agent_factory: Callable[..., BaseAgent]) -> None:
+    planner = ZanlungoPlanner()
+    angles = np.linspace(0.1, 6.2, 50)
+    states = [state for k, a in enumerate(angles) for state in ((100.0 * k, 0.0, math.cos(a), math.sin(a)), (100.0 * k + 2.0 * math.cos(a) - 0.6 * math.sin(a), 2.0 * math.sin(a) + 0.6 * math.cos(a), 0.0, 0.0))]
+    pool = _pool(pool_empty, agent_factory, planner, states, [row for k in range(len(angles)) for row in ([2 * k + 1], [])])
+    out = kernel_forces(planner, pool)
+    p = planner._defaults
+    assert np.hypot(*out[::2, SOCIAL].T) == pytest.approx(p[_A] / 2.0 * math.exp(-(0.6 - 0.5) / p[_B]) / p[_MASS])
+
+
 def test_resting_or_diverging_agents_feel_no_social_or_wall_force(pool_empty: Callable[..., AgentPool], agent_factory: Callable[..., BaseAgent]) -> None:
     planner = ZanlungoPlanner()
     planner.set_walls([((-5.0, -0.5), (5.0, -0.5))])
