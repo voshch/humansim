@@ -60,6 +60,13 @@ def _walk(mgr: AgentManager, ids: list[int]) -> np.ndarray:
 def _engines(planner: str, manager_factory: Callable[..., AgentManager], scenario: ScenarioConfig) -> tuple[AgentManager, AgentManager]:
     if not _available(planner):
         pytest.skip(f"{planner} needs {_NEEDS[planner]}")
+    if planner == "socialgail":
+        from arena_humansim.local_planner.socialgail.planner import _try_import_torch
+
+        try:
+            _try_import_torch()
+        except ImportError as e:
+            pytest.skip(str(e))
     params = [Parameter("local_planner", Parameter.Type.STRING, planner)]
     return manager_factory(scenario, node_name=f"chained_{planner}", extra_params=params), manager_factory(scenario, node_name=f"fresh_{planner}", extra_params=params)
 
