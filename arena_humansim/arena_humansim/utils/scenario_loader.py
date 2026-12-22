@@ -23,6 +23,8 @@ from arena_humansim.core.agents.types import (
     ChannelDef,
     ClipDef,
     ConditionalTune,
+    FollowPoint,
+    FollowStepDef,
     GoToStepDef,
     LocomotionDist,
     NeedCondition,
@@ -104,7 +106,7 @@ def _structure_action_def(val: object, _: type) -> ActionDef:
 converter.register_structure_hook(ActionDef, _structure_action_def)
 
 
-_STEP_KINDS = ("object_interact", "go_to", "attention", "robot")
+_STEP_KINDS = ("object_interact", "go_to", "attention", "robot", "follow")
 
 _ADVANCES = ("dwell", "unreachable")
 _HOLDS = ("release", "keep")
@@ -410,6 +412,33 @@ def _structure_step_def(val: object, _: type) -> StepDef:
 converter.register_structure_hook(StepDef, _structure_step_def)
 
 
+def _structure_follow_step_def(val: object, _: type) -> FollowStepDef:
+    if isinstance(val, FollowStepDef):
+        return val
+    d = _as_dict(val)
+    d.pop("kind", None)
+    unknown = set(d) - {f.name for f in attrs.fields(FollowStepDef)}
+    if unknown:
+        raise ValueError(f"unknown follow step fields: {sorted(unknown)}")
+    if not d.get("path"):
+        raise ValueError("follow step requires a non-empty 'path' of {x, y, speed, dwell} points")
+    points = []
+    for point in d["path"]:
+        p = _as_dict(point)
+        extra = set(p) - {"x", "y", "speed", "dwell"}
+        if extra:
+            raise ValueError(f"unknown follow path point fields: {sorted(extra)}")
+        points.append(FollowPoint(x=float(p["x"]), y=float(p["y"]), speed=None if p.get("speed") is None else float(p["speed"]), dwell=float(p.get("dwell", 0.0))))
+    if d.get("tune") is not None:
+        d["tune"] = _structure_tune_def(d["tune"])
+    if float(d.get("arrive", 0.0)) < 0.0:
+        raise ValueError(f"follow step arrive={d['arrive']} must be >= 0, 0 arrives on the final point")
+    return FollowStepDef(path=tuple(points), lookahead=float(d.get("lookahead", 0.5)), arrive=float(d.get("arrive", 0.0)), tune=d.get("tune"))
+
+
+converter.register_structure_hook(FollowStepDef, _structure_follow_step_def)
+
+
 def _structure_robot_trigger(val: object) -> RobotTrigger:
     if isinstance(val, RobotTrigger):
         return val
@@ -456,8 +485,8 @@ converter.register_structure_hook(RobotStepDef, _structure_robot_step_def)
 _BARE_ATTENTION_EXCLUDES = ("interaction", "target", "target_pose", "cancel", "autonomous")
 
 
-def _structure_step_variant(val: object) -> StepDef | GoToStepDef | AttentionStepDef | RobotStepDef:
-    if isinstance(val, (StepDef, GoToStepDef, AttentionStepDef, RobotStepDef)):
+def _structure_step_variant(val: object) -> StepDef | GoToStepDef | AttentionStepDef | RobotStepDef | FollowStepDef:
+    if isinstance(val, (StepDef, GoToStepDef, AttentionStepDef, RobotStepDef, FollowStepDef)):
         return val
     d = _as_dict(val)
     kind = d.get("kind")
@@ -470,6 +499,8 @@ def _structure_step_variant(val: object) -> StepDef | GoToStepDef | AttentionSte
         return converter.structure(val, AttentionStepDef)
     if kind == "robot":
         return converter.structure(val, RobotStepDef)
+    if kind == "follow":
+        return converter.structure(val, FollowStepDef)
     if kind == "object_interact":
         return converter.structure(val, StepDef)
     raise ValueError(f"unknown step kind {kind!r}; expected one of {_STEP_KINDS}")

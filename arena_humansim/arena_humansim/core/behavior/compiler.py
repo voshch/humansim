@@ -8,7 +8,7 @@ import py_trees
 from rclpy.logging import get_logger
 
 from arena_humansim.core.agents import AgentType, BaseAgent, ParamDist
-from arena_humansim.core.agents.types import ActionDef, AttentionDef, AttentionStepDef, ClipDef, GoToStepDef, RobotStepDef, SequenceDef, StepDef, TuneDef
+from arena_humansim.core.agents.types import ActionDef, AttentionDef, AttentionStepDef, ClipDef, FollowStepDef, GoToStepDef, RobotStepDef, SequenceDef, StepDef, TuneDef
 from arena_humansim.core.interaction_kinds import HandleKind, InteractionType, is_object_bound_name
 from arena_humansim.core.interaction_manager import InteractionManager
 from arena_humansim.core.pool import AgentPool
@@ -27,6 +27,7 @@ from .nodes import (
     CancelNode,
     ClearOutcomeNode,
     ConditionalTunesNode,
+    FollowNode,
     GoToNode,
     HoldNode,
     NeedsDecayNode,
@@ -51,7 +52,7 @@ _RUNNING = py_trees.common.Status.RUNNING
 
 def _walking(nodes: Callable[[], Iterable[py_trees.behaviour.Behaviour]]) -> Walking:
     def walking() -> bool:
-        return any(isinstance(n, (GoToNode, BlockNode)) and n.status == _RUNNING for n in nodes())
+        return any(isinstance(n, (GoToNode, FollowNode, BlockNode)) and n.status == _RUNNING for n in nodes())
 
     return walking
 
@@ -434,7 +435,7 @@ def _expand_robot_step(
 class _StepRecipe:
     __slots__ = ("autonomous", "node_name", "step_def", "action_defs", "utility_weights")
 
-    def __init__(self, autonomous: bool, node_name: str, step_def: StepDef | GoToStepDef | AttentionStepDef | RobotStepDef, action_defs: Mapping[str, ActionDef], utility_weights: Mapping[str, float]) -> None:
+    def __init__(self, autonomous: bool, node_name: str, step_def: StepDef | GoToStepDef | AttentionStepDef | RobotStepDef | FollowStepDef, action_defs: Mapping[str, ActionDef], utility_weights: Mapping[str, float]) -> None:
         self.autonomous = autonomous
         self.node_name = node_name
         self.step_def = step_def
@@ -449,6 +450,8 @@ class _StepRecipe:
             return _expand_attention_step(self.node_name, step, agent, world, rng, dt, is_bound_lookup=is_bound_lookup, im=im, agent_lookup=agent_lookup, name_lookup=name_lookup)
         if isinstance(step, RobotStepDef):
             return _expand_robot_step(self.node_name, step, agent, rng, dt, pool)
+        if isinstance(step, FollowStepDef):
+            return FollowNode(name=f"{self.node_name}/follow", agent=agent, step=step, dt=dt, pool=pool)
         if isinstance(step, GoToStepDef):
             return _expand_go_to_step(self.node_name, step, agent, world, rng, dt, pool=pool, is_bound_lookup=is_bound_lookup, im=im, agent_lookup=agent_lookup, name_lookup=name_lookup)
         if step.autonomous:
@@ -498,7 +501,7 @@ def _ride(
         return steps
     w = _wiring(seq_name, world, agent_lookup, name_lookup, rng, dt)
     ctx = StepContext(is_bound_lookup=is_bound_lookup, im=im)
-    infos = [RiderStep(own_attention=r.step_def.attention is not None, autonomous=r.autonomous, walking=_walking(child.iterate)) for r, child in zip(recipes, children, strict=True)]
+    infos = [RiderStep(own_attention=not isinstance(r.step_def, FollowStepDef) and r.step_def.attention is not None, autonomous=r.autonomous, walking=_walking(child.iterate)) for r, child in zip(recipes, children, strict=True)]
     return SequenceRiderNode(
         name=f"{seq_name}/rider",
         steps=steps,

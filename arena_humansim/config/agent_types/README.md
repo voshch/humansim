@@ -289,6 +289,19 @@ Acts after the trigger:
 
 The act ends with SUCCESS when `duration` runs out or the robot disappears. Facing and gestures are released when the step ends.
 
+### Follow step
+
+`kind: follow` walks `path`, a list of `{x, y, speed, dwell}` points, as one line: it steers at the point `lookahead` meters (default 0.5) ahead of its progress along the path and passes each point without stopping. The leg to a point is walked at the point's `speed` (unset keeps the agent's desired speed), and the agent stands `dwell` seconds (default 0) on it. It also halts on a point where the path turns back by more than 100 degrees. The step succeeds on the final point, or anywhere within `arrive` meters of it (default 0). Other fields are refused.
+
+```yaml
+steps:
+  walk:
+    kind: follow
+    path: [{x: 4.0, y: 0.0}, {x: 8.0, y: 1.0, dwell: 2.0}, {x: 12.0, y: 0.0, speed: 0.6}]
+    lookahead: 0.5
+    arrive: 1.0
+```
+
 ### Pure-wait step
 
 Omit `interaction:` and `cancel:`, keep `duration:`. Produces `ClearOutcome -> Hold` - `HoldNode` re-emits NAVIGATE-to-self with zero velocity each tick, so the agent parks in place without tearing down any live interaction.

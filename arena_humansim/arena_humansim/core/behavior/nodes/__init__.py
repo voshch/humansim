@@ -10,7 +10,7 @@ from arena_humansim.core.behavior.nodes.helpers import (
     _seek_command,
 )
 from arena_humansim.core.behavior.nodes.interaction import BlockNode, CancelNode, SeekNode
-from arena_humansim.core.behavior.nodes.navigation import GoToNode, ResolveObjectNode
+from arena_humansim.core.behavior.nodes.navigation import FollowNode, GoToNode, ResolveObjectNode
 from arena_humansim.core.behavior.nodes.primitives import (
     ClearOutcomeNode,
     ConditionalTunesNode,
@@ -31,6 +31,7 @@ __all__ = [
     "CancelNode",
     "ClearOutcomeNode",
     "ConditionalTunesNode",
+    "FollowNode",
     "GoToNode",
     "HoldNode",
     "NeedsDecayNode",

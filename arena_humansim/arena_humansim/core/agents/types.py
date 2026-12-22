@@ -9,6 +9,8 @@ __all__ = [
     "ClipDef",
     "ConditionalTune",
     "STAIRS_KINDS",
+    "FollowPoint",
+    "FollowStepDef",
     "GoToStepDef",
     "HEADING_SOURCES",
     "KINEMATICS",
@@ -461,8 +463,28 @@ class RobotStepDef:
 
 
 @attrs.frozen
+class FollowPoint:
+    """A point of a followed path: the leg to it is walked at speed (None keeps the agent's), then the agent stands for dwell seconds."""
+
+    x: float
+    y: float
+    speed: float | None = None
+    dwell: float = 0.0
+
+
+@attrs.frozen
+class FollowStepDef:
+    """Walk a path as one line, steering at a point lookahead meters ahead, arriving only at its end."""
+
+    path: tuple[FollowPoint, ...]
+    lookahead: float = 0.5
+    arrive: float = 0.0  # 0 = on the final point, else anywhere within arrive meters of it
+    tune: TuneDef | None = None
+
+
+@attrs.frozen
 class SequenceDef:
-    steps: dict[str, StepDef | GoToStepDef | AttentionStepDef | RobotStepDef]
+    steps: dict[str, StepDef | GoToStepDef | AttentionStepDef | RobotStepDef | FollowStepDef]
     then: str | None = None
     on_failure: str | None = None
     interruptible: bool = True
