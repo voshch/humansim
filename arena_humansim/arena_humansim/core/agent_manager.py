@@ -116,7 +116,7 @@ from arena_humansim.core.world_knowledge import FormationSpec, WorldKnowledge, W
 from arena_humansim.global_planner import GlobalPlanner
 from arena_humansim.local_planner import LocalPlanner
 from arena_humansim.occlusion import Occluder
-from arena_humansim.params import AGENT_MANAGER_PARAMS, GESTURE_ENABLED, MODE_MASTER, MODE_SUBSYSTEM
+from arena_humansim.params import AGENT_MANAGER_PARAMS, GESTURE_ENABLED, MODE_MASTER, MODE_SUBSYSTEM, RESERVED_AGENT_ID_FLOOR
 from arena_humansim.perception import Perception
 from arena_humansim.utils import RNG
 from arena_humansim.utils.event_bus import EventBus
@@ -3019,7 +3019,7 @@ class AgentManager(TimeNode):
                 )
 
             spawned_ids.append(aid)
-            if aid >= self._next_agent_id:
+            if self._next_agent_id <= aid < RESERVED_AGENT_ID_FLOOR:
                 self._next_agent_id = aid + 1
             if aid <= self._next_robot_id:
                 self._next_robot_id = aid - 1
