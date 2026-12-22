@@ -16,6 +16,7 @@ from arena_humansim.core.behavior.nodes.helpers import (
 )
 from arena_humansim.core.behavior.step_context import StepContext
 from arena_humansim.core.interaction_kinds import InteractionType
+from arena_humansim.core.pool import KIND_ROBOT
 from arena_humansim.core.world_knowledge import WorldKnowledge, WorldObject
 from arena_humansim.utils import DISTANCE_TOLERANCE
 from arena_humansim.utils.types import Pose2D, pose_distance
@@ -184,6 +185,7 @@ class FollowNode(py_trees.behaviour.Behaviour):
         self._dwell: float | None = None
         self._target: tuple[float, float, float] | None = None
         self._ticks_left = 0
+        self._held: float | None = None
 
     def initialise(self) -> None:
         if self._pool is not None:
@@ -203,6 +205,7 @@ class FollowNode(py_trees.behaviour.Behaviour):
         self._dwell = None
         self._target = None
         self._ticks_left = max(round(self._step.end_after / self._dt), 1) if self._step.end_after > 0.0 else -1
+        self._held = None
 
     def _arrived(self, x: float, y: float) -> bool:
         if self._pool is not None:
@@ -213,7 +216,20 @@ class FollowNode(py_trees.behaviour.Behaviour):
 
     def _speed(self, k: int) -> float:
         speed = self._step.path[k].speed
-        return self._agent.state.desired_velocity if speed is None else speed
+        if speed is not None:
+            return speed
+        return self._agent.state.desired_velocity if self._held is None else self._held
+
+    def _give_way(self, pos: np.ndarray, goal: np.ndarray) -> float:
+        give_way = self._step.give_way
+        if give_way is None or self._pool is None:
+            return 1.0
+        n = self._pool.n
+        robots = self._pool.pos[:n][self._pool.kind[:n] == KIND_ROBOT]
+        if not len(robots):
+            return 1.0
+        robot = robots[int(np.argmin(np.hypot(robots[:, 0] - pos[0], robots[:, 1] - pos[1])))]
+        return give_way.factor if math.hypot(*(pos - robot)) < give_way.within and float((robot - pos) @ (goal - pos)) > 0.0 else 1.0
 
     def update(self) -> py_trees.common.Status:
         status = self._walk()
@@ -254,7 +270,11 @@ class FollowNode(py_trees.behaviour.Behaviour):
             stop = next((j for j in range(k, len(path)) if halts[j]), len(path) - 1)
             ahead = min(self._s + lookahead, float(along[stop + 1]))
         speed = self._speed(k)
-        target = (float(np.interp(ahead, along, points[:, 0])), float(np.interp(ahead, along, points[:, 1])), speed)
+        goal = np.array([np.interp(ahead, along, points[:, 0]), np.interp(ahead, along, points[:, 1])])
+        factor = self._give_way(pos, goal)
+        self._held = speed if factor != 1.0 and path[k].speed is None else None
+        speed *= factor
+        target = (float(goal[0]), float(goal[1]), speed)
         self._agent.state.desired_velocity = speed
         if self._target is not None and math.hypot(target[0] - self._target[0], target[1] - self._target[1]) < FOLLOW_STEP_M and abs(speed - self._target[2]) < FOLLOW_STEP_M:
             return py_trees.common.Status.RUNNING

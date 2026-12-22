@@ -25,6 +25,7 @@ from arena_humansim.core.agents.types import (
     ConditionalTune,
     FollowPoint,
     FollowStepDef,
+    GiveWayDef,
     GoToStepDef,
     LocomotionDist,
     NeedCondition,
@@ -417,7 +418,8 @@ def _structure_follow_step_def(val: object, _: type) -> FollowStepDef:
         return val
     d = _as_dict(val)
     d.pop("kind", None)
-    unknown = set(d) - {f.name for f in attrs.fields(FollowStepDef)}
+    give_way = d.pop("yield", None)
+    unknown = set(d) - {f.name for f in attrs.fields(FollowStepDef)} - {"give_way"}
     if unknown:
         raise ValueError(f"unknown follow step fields: {sorted(unknown)}")
     if not d.get("path"):
@@ -435,7 +437,12 @@ def _structure_follow_step_def(val: object, _: type) -> FollowStepDef:
         raise ValueError(f"follow step arrive={d['arrive']} must be >= 0, 0 arrives on the final point")
     if float(d.get("end_after", 0.0)) < 0.0:
         raise ValueError(f"follow step end_after={d['end_after']} must be >= 0, 0 ends at the path's end")
-    return FollowStepDef(path=tuple(points), lookahead=float(d.get("lookahead", 0.5)), arrive=float(d.get("arrive", 0.0)), end_after=float(d.get("end_after", 0.0)), tune=d.get("tune"))
+    if give_way is not None:
+        g = _as_dict(give_way)
+        if set(g) != {"within", "factor"} or float(g["within"]) <= 0.0 or float(g["factor"]) < 0.0:
+            raise ValueError(f"follow step yield must be {{within: <m> > 0, factor: <share of the leg speed> >= 0}}, got {give_way!r}")
+        give_way = GiveWayDef(within=float(g["within"]), factor=float(g["factor"]))
+    return FollowStepDef(path=tuple(points), lookahead=float(d.get("lookahead", 0.5)), arrive=float(d.get("arrive", 0.0)), end_after=float(d.get("end_after", 0.0)), give_way=give_way, tune=d.get("tune"))
 
 
 converter.register_structure_hook(FollowStepDef, _structure_follow_step_def)

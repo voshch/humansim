@@ -11,6 +11,7 @@ __all__ = [
     "STAIRS_KINDS",
     "FollowPoint",
     "FollowStepDef",
+    "GiveWayDef",
     "GoToStepDef",
     "HEADING_SOURCES",
     "KINEMATICS",
@@ -474,6 +475,14 @@ class FollowPoint:
 
 
 @attrs.frozen
+class GiveWayDef:
+    """Slow a follower to factor of its leg speed while a robot within meters is ahead of it."""
+
+    within: float
+    factor: float
+
+
+@attrs.frozen
 class FollowStepDef:
     """Walk a path as one line, steering at a point lookahead meters ahead, arriving only at its end."""
 
@@ -481,6 +490,7 @@ class FollowStepDef:
     lookahead: float = 0.5
     arrive: float = 0.0  # 0 = on the final point, else anywhere within arrive meters of it
     end_after: float = 0.0  # 0 = ends at the path's end, else ends this many seconds after it started, wherever the agent is
+    give_way: GiveWayDef | None = None
     tune: TuneDef | None = None
 
 

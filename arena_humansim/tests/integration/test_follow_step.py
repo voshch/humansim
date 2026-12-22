@@ -113,7 +113,35 @@ def test_end_after_ends_the_walk_on_time_wherever_the_walker_is(rclpy_context: o
     mgr.destroy_node()
 
 
+def _robot(mgr: AgentManager, x: float, y: float) -> None:
+    msg = AgentStateMsg()
+    msg.kind = AgentStateMsg.KIND_ROBOT
+    msg.pose = Pose2D(x=x, y=y, theta=0.0)
+    msg.radius = 0.3
+    msg.policy = "straight"
+    msg.agent_type = "robot"
+    assert mgr._spawn_agents_callback(SpawnAgents.Request(agents=[msg]), SpawnAgents.Response()).success
+
+
+@pytest.mark.parametrize(("factor", "fastest"), [(0.5, 0.65), (1.0, 1.25)])
+def test_yield_scales_the_leg_speed_while_a_robot_is_close_ahead(rclpy_context: object, factor: float, fastest: float) -> None:
+    mgr = _manager(f"follow_yield_{int(factor * 10)}", {"steps": {"follow": {"kind": "follow", "path": [{"x": 8.0, "y": 0.0}], "yield": {"within": 2.0, "factor": factor}}}})
+    _robot(mgr, 1.5, 1.0)
+    aid = _spawn(mgr)
+    track = _walk(mgr, aid, 20)
+    speed = np.hypot(*np.diff(track, axis=0).T) / mgr._dt
+    assert speed[-5:].max() < fastest
+    assert speed[-5:].max() > fastest - 0.25
+    mgr.destroy_node()
+
+
 def test_negative_end_after_is_refused() -> None:
     with pytest.raises(ValueError, match="end_after"):
         _follower({"steps": {"follow": {"kind": "follow", "path": PATH, "end_after": -1.0}}})
 
+
+def test_malformed_yield_is_refused() -> None:
+    with pytest.raises(ValueError, match="yield"):
+        _follower({"steps": {"follow": {"kind": "follow", "path": PATH, "yield": {"within": 0.0, "factor": 0.5}}}})
+    with pytest.raises(ValueError, match="yield"):
+        _follower({"steps": {"follow": {"kind": "follow", "path": PATH, "yield": {"within": 1.0}}}})
