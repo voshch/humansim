@@ -92,7 +92,14 @@ class MPPIPlanner(RobotPolicy):
         return self._config
 
     def attach(self, pool: AgentPool) -> None:
+        super().attach(pool)
         self._pool = pool
+
+    def on_pool_remove(self, agent_id: int) -> None:
+        self._robots.pop(agent_id, None)
+
+    def on_pool_reset(self) -> None:
+        self._robots.clear()
 
     def set_walls(self, segments: Segments) -> None:
         self._walls = np.array([[a[0], a[1], b[0], b[1]] for a, b in segments], dtype=np.float64).reshape(-1, 4)

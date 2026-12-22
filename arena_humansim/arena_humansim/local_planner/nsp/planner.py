@@ -84,6 +84,15 @@ class NSPPlanner(LocalPlanner):
         self._sigma_t = None
         self._torch = None
 
+    def on_pool_remove(self, agent_id: int) -> None:
+        self._history.forget(agent_id)
+        self._cached_vel_m.pop(agent_id, None)
+
+    def on_pool_reset(self) -> None:
+        self._history.clear()
+        self._cached_vel_m.clear()
+        self._sim_time_since_nsp = self._nsp_dt
+
     def apply_policy_params(self, params_json: str) -> None:
         if not params_json:
             return

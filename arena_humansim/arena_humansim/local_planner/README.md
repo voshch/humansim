@@ -38,7 +38,7 @@ class LocalPlanner(WallAware, Loggable, ABC):
     def compute_pool(self, pool, store_forces=False, dt=1.0) -> None: ...
 ```
 
-`LocalPlanner` inherits `PoolAware` (no-op `attach` + five lifecycle hooks); planners that need pool-aligned SoA override those.
+`LocalPlanner` inherits `PoolAware` (six lifecycle hooks) and registers itself with the pool in `attach`, so every planner hears when an agent leaves and when the pool resets. Planners that need pool-aligned SoA override the hooks.
 
 - `compute` is the per-agent fallback and is always required.
 - When `supports_pool=True`, `AgentManager` calls `compute_pool` with the whole `AgentPool` and the planner writes back into `pool.vel` directly. Hot path; prefer it past ~50 agents.
@@ -59,16 +59,17 @@ def on_pool_grow(self, new_capacity, old_capacity): ...   # resize
 def on_pool_add(self, idx, agent): ...                    # populate from agent.params.local_planner_params[...]
 def on_pool_update(self, idx, agent): ...                 # params changed in place (a sequence tune); re-read them, default no-op
 def on_pool_swap(self, idx, last): ...                    # swap_remove copy [last] -> [idx]
-def on_pool_reset(self): ...                              # usually no-op; n=0 makes slots inert
+def on_pool_remove(self, agent_id): ...                   # drop what is kept under the agent's id
+def on_pool_reset(self): ...                              # drop all per-agent and per-episode state, n=0 makes slots inert
 ```
 
-`AgentPool` dispatches the hooks from its lifecycle chokepoints. SFM, HSFM and the `ForcePlanner` models answer `on_pool_update` by re-running `on_pool_add`; a planner that caches per-agent params must do the same or a tune never reaches it. Registration must happen before any agents are added.
+`AgentPool` dispatches the hooks from its lifecycle chokepoints. A planner that keeps anything by agent id or across ticks (histories, turn rates, recurrent states, decision phases) clears it in `on_pool_remove` and `on_pool_reset`, otherwise a walker of the next episode, numbered from 1 again, inherits it. SFM, HSFM and the `ForcePlanner` models answer `on_pool_update` by re-running `on_pool_add`; a planner that caches per-agent params must do the same or a tune never reaches it. Registration must happen before any agents are added.
 
 ## Adding a planner
 
 1. Subclass `LocalPlanner` in a new file under `local_planner/`.
 2. Implement `compute`. Optionally set `supports_pool=True` and implement `compute_pool`. A force model can subclass `ForcePlanner` (`force.py`) instead and supply only `PARAM_DEFAULTS` and a numba `_kernel` writing goal, social and wall accelerations.
-3. Declare `PARAM_DEFAULTS` for any tuning knobs you want sampled per-agent; if `compute_pool` needs them per-agent in SoA, override `attach` + the four `on_pool_*` hooks.
+3. Declare `PARAM_DEFAULTS` for any tuning knobs you want sampled per-agent; if `compute_pool` needs them per-agent in SoA, override `attach` + the `on_pool_*` hooks. State kept by agent id or across ticks goes in `on_pool_remove` and `on_pool_reset`.
 4. Register in `local_planner/__init__.py` via a `_load_<name>` lazy loader + `_register("<name>", _load_<name>, "<Label>", "<family>")`. The family (`force`, `geometric`, `no_avoidance`, `learned`) and the position in that list are what the evaluation tables and plots use.
 5. Drop a contract test under `tests/contracts/test_local_planner_contract.py` and an efficacy test under `tests/efficacy/test_local_planner_efficacy.py`.
 

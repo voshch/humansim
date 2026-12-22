@@ -58,6 +58,12 @@ class ScanHistory:
             buf.appendleft(scan.astype(np.float32, copy=True))
         return np.stack(list(buf), axis=0)
 
+    def forget(self, agent_id: int) -> None:
+        self._buf.pop(agent_id, None)
+
+    def clear(self) -> None:
+        self._buf.clear()
+
     def evict(self, keep_ids: set[int]) -> None:
         for aid in list(self._buf.keys()):
             if aid not in keep_ids:

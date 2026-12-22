@@ -39,6 +39,12 @@ class HistoryBuffer:
             if aid not in alive:
                 del self._buf[aid]
 
+    def forget(self, aid: int) -> None:
+        self._buf.pop(aid, None)
+
+    def clear(self) -> None:
+        self._buf.clear()
+
     def __contains__(self, aid: int) -> bool:
         return aid in self._buf
 

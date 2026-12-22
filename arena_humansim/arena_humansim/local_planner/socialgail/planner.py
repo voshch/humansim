@@ -102,6 +102,15 @@ class SocialGAILPlanner(LocalPlanner):
         self._Batch = None
         self._device = None
 
+    def on_pool_remove(self, agent_id: int) -> None:
+        self._history.forget(agent_id)
+        self._rot_cache.pop(agent_id, None)
+
+    def on_pool_reset(self) -> None:
+        self._history.clear()
+        self._rot_cache.clear()
+        self._tick = 0
+
     def _ensure_actor(self) -> None:
         if self._actor is not None:
             return

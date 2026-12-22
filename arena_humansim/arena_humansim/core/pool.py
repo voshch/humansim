@@ -40,7 +40,12 @@ class PoolAware:
     def on_pool_swap(self, idx: int, last: int) -> None:
         pass
 
+    def on_pool_remove(self, agent_id: int) -> None:
+        """The agent `agent_id` left the pool: drop what you keep under its id."""
+        pass
+
     def on_pool_reset(self) -> None:
+        """Every agent left the pool: drop what you keep per agent or per episode."""
         pass
 
 
@@ -223,6 +228,8 @@ class AgentPool:
         else:
             swapped_id = None
         self.n = last
+        for ext in self._extensions:
+            ext.on_pool_remove(agent_id)
         return swapped_id
 
     def reset(self) -> None:
