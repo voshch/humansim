@@ -101,3 +101,19 @@ def test_a_types_own_leave_sequence_runs_instead_of_despawning(rclpy_context: ob
     assert track[:, 0].max() > 11.0
     assert track[-1, 0] < 7.0
     mgr.destroy_node()
+
+
+def test_end_after_ends_the_walk_on_time_wherever_the_walker_is(rclpy_context: object) -> None:
+    mgr = _manager("follow_end_after", {"steps": {"follow": {"kind": "follow", "path": PATH, "end_after": 3.0}}, "then": "leave"})
+    aid = _spawn(mgr)
+    track = _walk(mgr, aid, 600)
+    assert aid not in mgr._agents
+    assert len(track) == round(3.0 / mgr._dt)
+    assert track[-1, 0] < 5.0
+    mgr.destroy_node()
+
+
+def test_negative_end_after_is_refused() -> None:
+    with pytest.raises(ValueError, match="end_after"):
+        _follower({"steps": {"follow": {"kind": "follow", "path": PATH, "end_after": -1.0}}})
+

@@ -480,6 +480,7 @@ class FollowStepDef:
     path: tuple[FollowPoint, ...]
     lookahead: float = 0.5
     arrive: float = 0.0  # 0 = on the final point, else anywhere within arrive meters of it
+    end_after: float = 0.0  # 0 = ends at the path's end, else ends this many seconds after it started, wherever the agent is
     tune: TuneDef | None = None
 
 

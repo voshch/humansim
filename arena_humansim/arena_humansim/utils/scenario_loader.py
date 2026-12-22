@@ -433,7 +433,9 @@ def _structure_follow_step_def(val: object, _: type) -> FollowStepDef:
         d["tune"] = _structure_tune_def(d["tune"])
     if float(d.get("arrive", 0.0)) < 0.0:
         raise ValueError(f"follow step arrive={d['arrive']} must be >= 0, 0 arrives on the final point")
-    return FollowStepDef(path=tuple(points), lookahead=float(d.get("lookahead", 0.5)), arrive=float(d.get("arrive", 0.0)), tune=d.get("tune"))
+    if float(d.get("end_after", 0.0)) < 0.0:
+        raise ValueError(f"follow step end_after={d['end_after']} must be >= 0, 0 ends at the path's end")
+    return FollowStepDef(path=tuple(points), lookahead=float(d.get("lookahead", 0.5)), arrive=float(d.get("arrive", 0.0)), end_after=float(d.get("end_after", 0.0)), tune=d.get("tune"))
 
 
 converter.register_structure_hook(FollowStepDef, _structure_follow_step_def)

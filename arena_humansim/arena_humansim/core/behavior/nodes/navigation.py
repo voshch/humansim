@@ -183,6 +183,7 @@ class FollowNode(py_trees.behaviour.Behaviour):
         self._leg = 0
         self._dwell: float | None = None
         self._target: tuple[float, float, float] | None = None
+        self._ticks_left = 0
 
     def initialise(self) -> None:
         if self._pool is not None:
@@ -201,6 +202,7 @@ class FollowNode(py_trees.behaviour.Behaviour):
         self._leg = 0
         self._dwell = None
         self._target = None
+        self._ticks_left = max(round(self._step.end_after / self._dt), 1) if self._step.end_after > 0.0 else -1
 
     def _arrived(self, x: float, y: float) -> bool:
         if self._pool is not None:
@@ -214,6 +216,14 @@ class FollowNode(py_trees.behaviour.Behaviour):
         return self._agent.state.desired_velocity if speed is None else speed
 
     def update(self) -> py_trees.common.Status:
+        status = self._walk()
+        if self._ticks_left > 0:
+            self._ticks_left -= 1
+            if self._ticks_left == 0:
+                return py_trees.common.Status.SUCCESS
+        return status
+
+    def _walk(self) -> py_trees.common.Status:
         path, points, along, halts = self._step.path, self._points, self._along, self._halts
         pose = self._agent.state.pose
         pos = np.array([pose.x, pose.y])
@@ -232,7 +242,7 @@ class FollowNode(py_trees.behaviour.Behaviour):
             self._dwell = path[k].dwell
         if self._dwell is not None and self._dwell <= 0.0:
             if k + 1 >= len(path):
-                if self._arrived(path[-1].x, path[-1].y) or math.hypot(pose.x - path[-1].x, pose.y - path[-1].y) <= self._step.arrive:
+                if self._step.end_after <= 0.0 and (self._arrived(path[-1].x, path[-1].y) or math.hypot(pose.x - path[-1].x, pose.y - path[-1].y) <= self._step.arrive):
                     return py_trees.common.Status.SUCCESS
                 return py_trees.common.Status.RUNNING
             k += 1
