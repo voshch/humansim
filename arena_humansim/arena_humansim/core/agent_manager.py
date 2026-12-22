@@ -130,6 +130,7 @@ from arena_humansim.utils.types import (
     BehaviorTreeMovement,
     BeliefState,
     CommandType,
+    DespawnRequest,
     GestureIntent,
     HighLevelCommand,
     InteractionOutcome,
@@ -1526,6 +1527,8 @@ class AgentManager(TimeNode):
             tick_count=self._tick_count,
             dt=self._dt,
         )
+        claimed = {req.agent_id for req in despawn_requests}
+        despawn_requests += [DespawnRequest(agent_id=aid, reason="leave") for aid, agent in self._agents.items() if isinstance(agent.movement, BehaviorTreeMovement) and agent.movement.leave and aid not in claimed]
         for req in despawn_requests:
             if req.force:
                 self._interaction_manager.force_stop(req.agent_id)

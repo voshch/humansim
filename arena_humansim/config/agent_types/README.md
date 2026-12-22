@@ -146,6 +146,8 @@ actions:
 
 Named state machines. Each sequence runs its `steps` in declaration order. On completion the compiler routes via `then` (chain) or `transitions` (need-driven preemption) or `on_failure` (recovery).
 
+`then: leave` despawns the agent on the tick after the sequence ends, unless the type has its own sequence named `leave`, which then runs as any other.
+
 ```yaml
 sequences:
   chat:

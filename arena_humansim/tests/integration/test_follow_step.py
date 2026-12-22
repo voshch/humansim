@@ -71,3 +71,33 @@ def test_unknown_follow_fields_and_negative_arrive_are_refused() -> None:
         _follower({"steps": {"follow": {"kind": "follow", "path": PATH, "arrive": -1.0}}})
     with pytest.raises(ValueError, match="non-empty"):
         _follower({"steps": {"follow": {"kind": "follow", "path": []}}})
+
+
+def test_then_leave_despawns_the_walker_at_its_path_end(rclpy_context: object) -> None:
+    mgr = _manager("follow_then_leave", {"steps": {"follow": {"kind": "follow", "path": PATH, "arrive": 0.5}}, "then": "leave"})
+    aid = _spawn(mgr)
+    track = _walk(mgr, aid, 600)
+    assert aid not in mgr._agents
+    assert np.hypot(*(track[-1] - [12.0, 0.0])) < 0.6
+    mgr.destroy_node()
+
+
+def test_a_walker_without_leave_stays(rclpy_context: object) -> None:
+    mgr = _manager("follow_stays", {"steps": {"follow": {"kind": "follow", "path": PATH, "arrive": 0.5}}})
+    aid = _spawn(mgr)
+    _walk(mgr, aid, 600)
+    assert aid in mgr._agents
+    mgr.destroy_node()
+
+
+def test_a_types_own_leave_sequence_runs_instead_of_despawning(rclpy_context: object) -> None:
+    sequences = {"walk": {"steps": {"follow": {"kind": "follow", "path": PATH, "arrive": 0.5}}, "then": "leave"}, "leave": {"steps": {"back": {"kind": "follow", "path": [{"x": 6.0, "y": 0.0}], "arrive": 0.5}}}}
+    agent_type = converter.structure({"name": "follower", "mode": "behavior_tree", "initial_sequence": "walk", "sequences": sequences}, AgentType)
+    scenario = ScenarioConfig(name="own_leave", simulation=SimulationParams(seed=2, dt=0.05, bt_tick_interval=1, max_ticks=2000), modules=ModuleConfig(local_planner="straight"), agent_types={"follower": agent_type})
+    mgr = build_manager(scenario, node_name="follow_own_leave")
+    aid = _spawn(mgr)
+    track = _walk(mgr, aid, 600)
+    assert aid in mgr._agents
+    assert track[:, 0].max() > 11.0
+    assert track[-1, 0] < 7.0
+    mgr.destroy_node()

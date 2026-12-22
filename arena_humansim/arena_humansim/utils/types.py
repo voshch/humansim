@@ -268,6 +268,7 @@ class BehaviorTreeMovement:
     heading_goal: float | None = None
     gestures: tuple[GestureIntent, ...] = ()
     posture: str = ""  # authored posture while a step holds one (standing | seated | prone), empty = none
+    leave: bool = False
 
 
 class ShapeType(enum.Enum):
@@ -442,7 +443,7 @@ class SpawnRequest:
 class DespawnRequest:
     agent_id: int = 0
     force: bool = False  # True = TTL hard cutoff, force-STOP interactions
-    reason: str = "sink"  # "sink" | "ttl" | "deferred"
+    reason: str = "sink"  # "sink" | "ttl" | "deferred" | "leave"
 
 
 @attrs.define

@@ -14,6 +14,7 @@ __all__ = [
     "GoToStepDef",
     "HEADING_SOURCES",
     "KINEMATICS",
+    "LEAVE",
     "LocomotionDist",
     "NeedCondition",
     "NeedDist",
@@ -480,6 +481,9 @@ class FollowStepDef:
     lookahead: float = 0.5
     arrive: float = 0.0  # 0 = on the final point, else anywhere within arrive meters of it
     tune: TuneDef | None = None
+
+
+LEAVE = "leave"  # then: leave despawns the agent when the type has no sequence of that name
 
 
 @attrs.frozen
