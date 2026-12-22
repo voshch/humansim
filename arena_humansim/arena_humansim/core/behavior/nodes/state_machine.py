@@ -3,6 +3,7 @@ from __future__ import annotations
 import py_trees
 
 from arena_humansim.core.agents import SEQUENCE, BaseAgent, SequenceDef, retune
+from arena_humansim.core.agents.types import LEAVE
 from arena_humansim.core.behavior.nodes.helpers import _bt_logger
 from arena_humansim.core.behavior.nodes.utility import preconditions_met
 from arena_humansim.core.interaction_manager import InteractionManager
@@ -71,6 +72,11 @@ class SequenceStateMachine(py_trees.behaviour.Behaviour):
             mv.heading_goal = None
 
     def _goto(self, target: str) -> py_trees.common.Status:
+        if target == LEAVE and LEAVE not in self._sequences:
+            mv = self._agent.movement
+            if isinstance(mv, BehaviorTreeMovement):
+                mv.leave = True
+            return py_trees.common.Status.RUNNING
         if target not in self._sequences:
             _bt_logger.warning(f'Agent {self._agent.state.agent_id}: invalid transition target "{target}"')
             return py_trees.common.Status.FAILURE

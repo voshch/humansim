@@ -146,6 +146,8 @@ actions:
 
 Named state machines. Each sequence runs its `steps` in declaration order. On completion the compiler routes via `then` (chain) or `transitions` (need-driven preemption) or `on_failure` (recovery).
 
+`then: leave` despawns the agent on the tick after the sequence ends, unless the type has its own sequence named `leave`, which then runs as any other.
+
 ```yaml
 sequences:
   chat:
@@ -288,6 +290,21 @@ Acts after the trigger:
 - `pass` aims at the point `lead` metres ahead of the robot and `clearance` to the side the agent is on, re-aimed every tick. SUCCESS once the agent is a metre ahead of the robot. Pair it with a sequence `tune:` for the higher speed.
 
 The act ends with SUCCESS when `duration` runs out or the robot disappears. Facing and gestures are released when the step ends.
+
+### Follow step
+
+`kind: follow` walks `path`, a list of `{x, y, speed, dwell}` points, as one line: it steers at the point `lookahead` meters (default 0.5) ahead of its progress along the path and passes each point without stopping. The leg to a point is walked at the point's `speed` (unset keeps the agent's desired speed), and the agent stands `dwell` seconds (default 0) on it. It also halts on a point where the path turns back by more than 100 degrees. The step succeeds on the final point, or anywhere within `arrive` meters of it (default 0). With `end_after` (seconds, default 0 for none) it instead succeeds that long after it started, wherever the agent is, and a walker that reached the final point earlier waits there. `yield: {within, factor}` scales the leg speed by `factor` while the nearest robot is closer than `within` meters and ahead of the walker. Other fields are refused.
+
+```yaml
+steps:
+  walk:
+    kind: follow
+    path: [{x: 4.0, y: 0.0}, {x: 8.0, y: 1.0, dwell: 2.0}, {x: 12.0, y: 0.0, speed: 0.6}]
+    lookahead: 0.5
+    arrive: 1.0
+    end_after: 24.0
+    yield: {within: 0.5, factor: 0.6}
+```
 
 ### Pure-wait step
 

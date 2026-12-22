@@ -9,9 +9,13 @@ __all__ = [
     "ClipDef",
     "ConditionalTune",
     "STAIRS_KINDS",
+    "FollowPoint",
+    "FollowStepDef",
+    "GiveWayDef",
     "GoToStepDef",
     "HEADING_SOURCES",
     "KINEMATICS",
+    "LEAVE",
     "LocomotionDist",
     "NeedCondition",
     "NeedDist",
@@ -461,8 +465,41 @@ class RobotStepDef:
 
 
 @attrs.frozen
+class FollowPoint:
+    """A point of a followed path: the leg to it is walked at speed (None keeps the agent's), then the agent stands for dwell seconds."""
+
+    x: float
+    y: float
+    speed: float | None = None
+    dwell: float = 0.0
+
+
+@attrs.frozen
+class GiveWayDef:
+    """Slow a follower to factor of its leg speed while a robot within meters is ahead of it."""
+
+    within: float
+    factor: float
+
+
+@attrs.frozen
+class FollowStepDef:
+    """Walk a path as one line, steering at a point lookahead meters ahead, arriving only at its end."""
+
+    path: tuple[FollowPoint, ...]
+    lookahead: float = 0.5
+    arrive: float = 0.0  # 0 = on the final point, else anywhere within arrive meters of it
+    end_after: float = 0.0  # 0 = ends at the path's end, else ends this many seconds after it started, wherever the agent is
+    give_way: GiveWayDef | None = None
+    tune: TuneDef | None = None
+
+
+LEAVE = "leave"  # then: leave despawns the agent when the type has no sequence of that name
+
+
+@attrs.frozen
 class SequenceDef:
-    steps: dict[str, StepDef | GoToStepDef | AttentionStepDef | RobotStepDef]
+    steps: dict[str, StepDef | GoToStepDef | AttentionStepDef | RobotStepDef | FollowStepDef]
     then: str | None = None
     on_failure: str | None = None
     interruptible: bool = True

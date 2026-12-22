@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING
 
+import numpy as np
 import py_trees
 
 from arena_humansim.core.agents import BaseAgent
@@ -15,12 +16,19 @@ from arena_humansim.core.behavior.nodes.helpers import (
 )
 from arena_humansim.core.behavior.step_context import StepContext
 from arena_humansim.core.interaction_kinds import InteractionType
+from arena_humansim.core.pool import KIND_ROBOT
 from arena_humansim.core.world_knowledge import WorldKnowledge, WorldObject
 from arena_humansim.utils import DISTANCE_TOLERANCE
 from arena_humansim.utils.types import Pose2D, pose_distance
 
 if TYPE_CHECKING:
+    from arena_humansim.core.agents.types import FollowStepDef
     from arena_humansim.core.pool import AgentPool
+
+FOLLOW_ARRIVE_M = 0.2
+FOLLOW_STEP_M = 0.05
+FOLLOW_STOP_TURN = math.radians(100.0)
+FOLLOW_LEAD_TICKS = 2.0
 
 
 def _approach_pose_for(obj: WorldObject, world: WorldKnowledge) -> Pose2D:
@@ -157,4 +165,119 @@ class GoToNode(py_trees.behaviour.Behaviour):
         if self._arrived(target, tolerance):
             return py_trees.common.Status.SUCCESS
         _set_command(self._agent, _nav_command(agent=self._agent, target_pose=target))
+        return py_trees.common.Status.RUNNING
+
+
+class FollowNode(py_trees.behaviour.Behaviour):
+    """Walk a path as one line: steer at a point lookahead ahead of the agent's progress, held where the path dwells or turns back sharply, each leg at its own speed."""
+
+    def __init__(self, name: str, agent: BaseAgent, step: FollowStepDef, dt: float, pool: AgentPool | None = None) -> None:
+        super().__init__(name)
+        self._agent = agent
+        self._step = step
+        self._dt = dt
+        self._pool = pool
+        self._points = np.zeros((1, 2))
+        self._along = np.zeros(1)
+        self._halts: list[bool] = []
+        self._s = 0.0
+        self._leg = 0
+        self._dwell: float | None = None
+        self._target: tuple[float, float, float] | None = None
+        self._ticks_left = 0
+        self._held: float | None = None
+
+    def initialise(self) -> None:
+        if self._pool is not None:
+            idx = self._pool._id_to_idx.get(self._agent.state.agent_id)
+            if idx is not None:
+                self._pool.latched[idx] = False
+        path = self._step.path
+        pose = self._agent.state.pose
+        self._points = np.array([(pose.x, pose.y), *((p.x, p.y) for p in path)])
+        chords = np.diff(self._points, axis=0)
+        heading = np.arctan2(chords[:, 1], chords[:, 0])
+        sharp = np.abs(np.angle(np.exp(1j * np.diff(heading)))) > FOLLOW_STOP_TURN
+        self._halts = [p.dwell > 0.0 or (j < len(sharp) and bool(sharp[j])) for j, p in enumerate(path)]
+        self._along = np.concatenate(([0.0], np.cumsum(np.hypot(chords[:, 0], chords[:, 1]))))
+        self._s = 0.0
+        self._leg = 0
+        self._dwell = None
+        self._target = None
+        self._ticks_left = max(round(self._step.end_after / self._dt), 1) if self._step.end_after > 0.0 else -1
+        self._held = None
+
+    def _arrived(self, x: float, y: float) -> bool:
+        if self._pool is not None:
+            idx = self._pool._id_to_idx.get(self._agent.state.agent_id)
+            if idx is not None:
+                return bool(self._pool.latched[idx])
+        return _at_target(self._agent, Pose2D(x=x, y=y, theta=0.0))
+
+    def _speed(self, k: int) -> float:
+        speed = self._step.path[k].speed
+        if speed is not None:
+            return speed
+        return self._agent.state.desired_velocity if self._held is None else self._held
+
+    def _give_way(self, pos: np.ndarray, goal: np.ndarray) -> float:
+        give_way = self._step.give_way
+        if give_way is None or self._pool is None:
+            return 1.0
+        n = self._pool.n
+        robots = self._pool.pos[:n][self._pool.kind[:n] == KIND_ROBOT]
+        if not len(robots):
+            return 1.0
+        robot = robots[int(np.argmin(np.hypot(robots[:, 0] - pos[0], robots[:, 1] - pos[1])))]
+        return give_way.factor if math.hypot(*(pos - robot)) < give_way.within and float((robot - pos) @ (goal - pos)) > 0.0 else 1.0
+
+    def update(self) -> py_trees.common.Status:
+        status = self._walk()
+        if self._ticks_left > 0:
+            self._ticks_left -= 1
+            if self._ticks_left == 0:
+                return py_trees.common.Status.SUCCESS
+        return status
+
+    def _walk(self) -> py_trees.common.Status:
+        path, points, along, halts = self._step.path, self._points, self._along, self._halts
+        pose = self._agent.state.pose
+        pos = np.array([pose.x, pose.y])
+        k = self._leg
+        lookahead = max(self._step.lookahead, FOLLOW_LEAD_TICKS * self._speed(k) * self._dt)
+        best, reached = math.inf, self._s
+        for j in (k, k + 1) if k + 1 < len(path) and not halts[k] and along[k + 1] - self._s <= lookahead else (k,):
+            chord = points[j + 1] - points[j]
+            length = along[j + 1] - along[j]
+            u = float(np.clip((pos - points[j]) @ chord / length**2, 0.0, 1.0)) if length > 1e-9 else 0.0
+            off = float(np.hypot(*(pos - points[j] - u * chord)))
+            if off < best:
+                best, reached = off, float(along[j] + u * length)
+        self._s = max(self._s, reached)
+        if self._dwell is None and self._s >= along[k + 1] - (max(FOLLOW_ARRIVE_M, self._step.arrive) if k + 1 >= len(path) else FOLLOW_ARRIVE_M):
+            self._dwell = path[k].dwell
+        if self._dwell is not None and self._dwell <= 0.0:
+            if k + 1 >= len(path):
+                if self._step.end_after <= 0.0 and (self._arrived(path[-1].x, path[-1].y) or math.hypot(pose.x - path[-1].x, pose.y - path[-1].y) <= self._step.arrive):
+                    return py_trees.common.Status.SUCCESS
+                return py_trees.common.Status.RUNNING
+            k += 1
+            self._leg, self._dwell, self._s = k, None, max(self._s, float(along[k]))
+        if self._dwell is not None:
+            self._dwell -= self._dt
+            ahead = float(along[k + 1])
+        else:
+            stop = next((j for j in range(k, len(path)) if halts[j]), len(path) - 1)
+            ahead = min(self._s + lookahead, float(along[stop + 1]))
+        speed = self._speed(k)
+        goal = np.array([np.interp(ahead, along, points[:, 0]), np.interp(ahead, along, points[:, 1])])
+        factor = self._give_way(pos, goal)
+        self._held = speed if factor != 1.0 and path[k].speed is None else None
+        speed *= factor
+        target = (float(goal[0]), float(goal[1]), speed)
+        self._agent.state.desired_velocity = speed
+        if self._target is not None and math.hypot(target[0] - self._target[0], target[1] - self._target[1]) < FOLLOW_STEP_M and abs(speed - self._target[2]) < FOLLOW_STEP_M:
+            return py_trees.common.Status.RUNNING
+        self._target = target
+        _set_command(self._agent, _nav_command(self._agent, Pose2D(x=target[0], y=target[1], theta=0.0)))
         return py_trees.common.Status.RUNNING
