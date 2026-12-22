@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from arena_humansim.core.agent_manager import AgentManager
+from arena_humansim.params import RESERVED_AGENT_ID_FLOOR
 from arena_humansim.utils.scenario import ScenarioConfig
 from arena_humansim_msgs.msg import AgentState as AgentStateMsg
 from arena_humansim_msgs.msg import Waypoint as WaypointMsg
@@ -12,11 +13,11 @@ from geometry_msgs.msg import Pose2D as RosPose2D
 from geometry_msgs.msg import Vector3
 
 
-def _spawn(mgr: AgentManager, n: int, base_x: float = 0.0) -> list[int]:
+def _spawn(mgr: AgentManager, n: int, base_x: float = 0.0, ids: list[int] | None = None) -> list[int]:
     req = SpawnAgents.Request()
     for i in range(n):
         msg = AgentStateMsg()
-        msg.agent_id = 0
+        msg.agent_id = ids[i] if ids is not None else 0
         msg.pose = RosPose2D(x=base_x + float(i), y=0.0, theta=0.0)
         msg.velocity = Vector3(x=0.0, y=0.0, z=0.0)
         msg.desired_velocity = 1.3
@@ -74,3 +75,15 @@ def test_spawn_despawn_cycles_preserve_invariants(manager_factory: Callable[...,
         _remove(mgr, [])
         assert mgr._pool.n == 0
         _assert_invariants(mgr)
+
+
+def test_agents_the_engine_numbers_never_take_an_id_a_spawner_reserved(manager_factory: Callable[..., AgentManager], minimal_scenario: ScenarioConfig) -> None:
+    mgr = manager_factory(minimal_scenario, node_name="test_reserved_agent_ids")
+    for _ in range(2):
+        assert _spawn(mgr, n=1, ids=[RESERVED_AGENT_ID_FLOOR]) == [RESERVED_AGENT_ID_FLOOR]
+        (numbered,) = _spawn(mgr, n=1, base_x=3.0)
+        assert _spawn(mgr, n=1, base_x=6.0, ids=[RESERVED_AGENT_ID_FLOOR + 1]) == [RESERVED_AGENT_ID_FLOOR + 1]
+        assert numbered < RESERVED_AGENT_ID_FLOOR
+        assert sorted(mgr._agents) == [numbered, RESERVED_AGENT_ID_FLOOR, RESERVED_AGENT_ID_FLOOR + 1]
+        _assert_invariants(mgr)
+        _remove(mgr, [])
