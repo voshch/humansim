@@ -7,6 +7,7 @@
 # rather than considered. The short vision range and low repulsion are what make a child walk
 # into a robot's path where an adult would have adjusted three metres out.
 name: child
+head_height: 1.33
 extends: adult
 desired_velocity: {mean: 1.0, std: 0.25, clip_low: 0.4, clip_high: 1.8}
 agent_radius: {mean: 0.18, std: 0.02, clip_low: 0.12, clip_high: 0.25}

@@ -1,4 +1,5 @@
 name: wheelchair_manual
+head_height: 1.30
 extends: adult
 interaction_class: wheelchair
 assets: [human::mobility::wheelchair]
