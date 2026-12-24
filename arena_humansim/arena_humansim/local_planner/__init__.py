@@ -55,6 +55,9 @@ class LocalPlanner(PoolAware, WallAware, Loggable, ABC):
     def compute_pool(self, pool: AgentPool, store_forces: bool = False, dt: float = 1.0) -> None:
         raise NotImplementedError
 
+    def attach(self, pool: AgentPool) -> None:
+        pool.register_extension(self)
+
     def publish_markers(self, pub: MarkerPublisher) -> None:
         pass
 

@@ -65,6 +65,14 @@ class DSRNNPlanner(RobotPolicy):
         self._command: dict[int, tuple[float, float]] = {}
         self._hold: dict[int, float] = {}
 
+    def on_pool_remove(self, agent_id: int) -> None:
+        for state in (self._hidden, self._desired_v, self._theta, self._slots, self._command, self._hold):
+            state.pop(agent_id, None)
+
+    def on_pool_reset(self) -> None:
+        for state in (self._hidden, self._desired_v, self._theta, self._slots, self._command, self._hold):
+            state.clear()
+
     def apply_policy_params(self, params_json: str) -> None:
         if not params_json:
             return

@@ -77,6 +77,21 @@ def test_load_agent_types_empty_when_share_missing(tmp_path: Path, monkeypatch: 
     assert loader._load_default_agent_types_raw() == {}
 
 
+def test_the_default_library_is_read_once_until_a_file_changes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "walker.yaml").write_text("name: walker\n")
+    monkeypatch.setattr(loader, "_get_share_agent_types_dir", lambda: tmp_path)
+    first = loader._load_default_agent_types_raw()
+    assert loader._load_default_agent_types_raw()["walker"][0] is first["walker"][0]
+    (tmp_path / "walker.yaml").write_text("name: walker\nagent_radius: 0.4\n")
+    (tmp_path / "runner.yaml").write_text("name: runner\n")
+    assert sorted(loader._load_default_agent_types_raw()) == ["runner", "walker"]
+    child = tmp_path / "child" / "slow.yaml"
+    child.parent.mkdir()
+    child.write_text("name: slow\nextends: walker\n")
+    assert loader.load_agent_type_from_file(child).name == "slow"
+    assert loader._load_default_agent_types_raw()["walker"][0] == {"name": "walker", "agent_radius": 0.4}
+
+
 def test_resolve_agent_type_by_name_path_and_registry(tmp_path: Path) -> None:
     path = tmp_path / "walker.yaml"
     path.write_text("name: walker\nmode: simple\n")

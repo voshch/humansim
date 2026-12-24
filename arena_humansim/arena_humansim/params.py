@@ -13,6 +13,7 @@ GESTURE_ENABLED = "enabled"
 GESTURE_DISABLED = "disabled"
 GESTURE_MODES = (GESTURE_ENABLED, GESTURE_DISABLED)
 DEFAULT_STANDING_DISTANCE = 1.2
+RESERVED_AGENT_ID_FLOOR = 1 << 24  # ids from here up belong to the spawner, the engine never numbers an agent there
 WAYPOINT_MODES = Choices("", *(mode.name.lower() for mode in WaypointMode))
 
 SEED = Param[int]("seed", 0, "Random seed of the simulation RNG.")

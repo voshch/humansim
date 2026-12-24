@@ -116,7 +116,7 @@ from arena_humansim.core.world_knowledge import FormationSpec, WorldKnowledge, W
 from arena_humansim.global_planner import GlobalPlanner
 from arena_humansim.local_planner import LocalPlanner
 from arena_humansim.occlusion import Occluder
-from arena_humansim.params import AGENT_MANAGER_PARAMS, GESTURE_ENABLED, MODE_MASTER, MODE_SUBSYSTEM
+from arena_humansim.params import AGENT_MANAGER_PARAMS, GESTURE_ENABLED, MODE_MASTER, MODE_SUBSYSTEM, RESERVED_AGENT_ID_FLOOR
 from arena_humansim.perception import Perception
 from arena_humansim.utils import RNG
 from arena_humansim.utils.event_bus import EventBus
@@ -130,6 +130,7 @@ from arena_humansim.utils.types import (
     BehaviorTreeMovement,
     BeliefState,
     CommandType,
+    DespawnRequest,
     GestureIntent,
     HighLevelCommand,
     InteractionOutcome,
@@ -1526,6 +1527,8 @@ class AgentManager(TimeNode):
             tick_count=self._tick_count,
             dt=self._dt,
         )
+        claimed = {req.agent_id for req in despawn_requests}
+        despawn_requests += [DespawnRequest(agent_id=aid, reason="leave") for aid, agent in self._agents.items() if isinstance(agent.movement, BehaviorTreeMovement) and agent.movement.leave and aid not in claimed]
         for req in despawn_requests:
             if req.force:
                 self._interaction_manager.force_stop(req.agent_id)
@@ -3019,7 +3022,7 @@ class AgentManager(TimeNode):
                 )
 
             spawned_ids.append(aid)
-            if aid >= self._next_agent_id:
+            if self._next_agent_id <= aid < RESERVED_AGENT_ID_FLOOR:
                 self._next_agent_id = aid + 1
             if aid <= self._next_robot_id:
                 self._next_robot_id = aid - 1

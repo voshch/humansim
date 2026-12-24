@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import functools
 import logging
 from pathlib import Path
 from typing import Any
@@ -190,7 +191,15 @@ def _load_default_agent_types_raw() -> dict[str, tuple[dict[str, Any], Path]]:
     share_dir = _get_share_agent_types_dir()
     if share_dir is None:
         return {}
-    return load_agent_types_raw_from_dir(share_dir)
+    versions = [(path, path.stat()) for path in sorted(share_dir.glob("*.yaml"))]
+    return dict(_read_default_agent_types_raw(share_dir, tuple((path.name, stat.st_mtime_ns, stat.st_size) for path, stat in versions)))
+
+
+@functools.lru_cache(maxsize=4)
+def _read_default_agent_types_raw(directory: Path, versions: tuple[tuple[str, int, int], ...]) -> dict[str, tuple[dict[str, Any], Path]]:
+    """The library as read once per version of its files. Shared between callers, who must not write to it."""
+    del versions
+    return load_agent_types_raw_from_dir(directory)
 
 
 def resolve_agent_type_name(

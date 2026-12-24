@@ -64,8 +64,17 @@ class DRLVOPlanner(RobotPolicy):
         self._wall_d: np.ndarray = np.empty((0, 2), dtype=np.float64)
 
         self._scan_history = ScanHistory(num_beams=self._num_beams)
+        self._yaw: dict[int, float] = {}
 
         self._model = None
+
+    def on_pool_remove(self, agent_id: int) -> None:
+        self._scan_history.forget(agent_id)
+        self._yaw.pop(agent_id, None)
+
+    def on_pool_reset(self) -> None:
+        self._scan_history.clear()
+        self._yaw.clear()
 
     def apply_policy_params(self, params_json: str) -> None:
         if not params_json:
@@ -138,7 +147,7 @@ class DRLVOPlanner(RobotPolicy):
 
         self._seed_rngs(self._seed)
         self._model = PPO.load(self._checkpoint_path, device=self._device_str, custom_objects=custom_objects)
-        self._yaw: dict[int, float] = {}
+        self._yaw.clear()
         self._logger.info(f"Loaded DRL-VO checkpoint from {self._checkpoint_path}")
 
     def compute(

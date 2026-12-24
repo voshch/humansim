@@ -83,6 +83,14 @@ class HSFMPlanner(SFMPlanner):
         self._angular_damping[idx] = self._angular_damping[last]
         self._heading_source[idx] = self._heading_source[last]
 
+    def on_pool_remove(self, agent_id: int) -> None:
+        super().on_pool_remove(agent_id)
+        self._omega.pop(agent_id, None)
+
+    def on_pool_reset(self) -> None:
+        super().on_pool_reset()
+        self._omega.clear()
+
     def _desired_heading(self, pool: AgentPool, f_att: np.ndarray, total_f: np.ndarray, at_goal: np.ndarray) -> np.ndarray:
         n = pool.n
         theta = pool.theta[:n]
