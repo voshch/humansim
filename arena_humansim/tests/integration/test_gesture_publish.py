@@ -79,10 +79,13 @@ def test_meta_and_gestures_carry_name_handedness_and_gestures(manager_factory: C
     assert head.hand == "" and head.clip == ""
 
     mv.gestures = ()
+    ticks = 1
     while mgr._tick_count % mgr._bt_tick_interval != 0:
         mgr.tick()
+        ticks += 1
     mgr.tick()
-    spin_until(executor, lambda: len(gestures) == 2)
+    ticks += 1
+    spin_until(executor, lambda: len(gestures) == 2 and len(frames) == ticks)
     assert gestures[-1].header.stamp == frames[-1].header.stamp
     assert list(gestures[-1].agent_id) == []
     assert list(gestures[-1].gestures) == []
