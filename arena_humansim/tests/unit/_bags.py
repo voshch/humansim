@@ -11,7 +11,7 @@ from arena_humansim_msgs.msg import AgentMeta as AgentMetaMsg
 from arena_humansim_msgs.msg import AgentState as AgentStateMsg
 from arena_humansim_msgs.msg import AgentStates as AgentStatesMsg
 from arena_humansim_msgs.msg import WorldGeometry as WorldGeometryMsg
-from geometry_msgs.msg import Pose2D as Pose2DMsg
+from arena_humansim_msgs.msg import Pose2D as Pose2DMsg
 from geometry_msgs.msg import Vector3
 from rclpy.serialization import serialize_message
 from rosbag2_py import ConverterOptions, SequentialWriter, StorageOptions, TopicMetadata

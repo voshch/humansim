@@ -16,7 +16,7 @@ from arena_humansim_msgs.msg import AgentState as AgentStateMsg
 from arena_humansim_msgs.msg import AgentStates as AgentStatesMsg
 from arena_humansim_msgs.srv import RemoveAgents, ResetSimulation, SpawnAgents
 from builtin_interfaces.msg import Time
-from geometry_msgs.msg import Pose2D as RosPose2D
+from arena_humansim_msgs.msg import Pose2D as RosPose2D
 from rclpy.executors import SingleThreadedExecutor
 from rosgraph_msgs.msg import Clock
 

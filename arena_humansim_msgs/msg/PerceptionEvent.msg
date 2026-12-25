@@ -5,6 +5,6 @@ uint8 UPDATED=2
 
 int32 agent_id
 uint8 event_type
-geometry_msgs/Pose2D pose
+Pose2D pose
 float64 velocity_x
 float64 velocity_y

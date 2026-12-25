@@ -8,6 +8,7 @@ find_package(geometry_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 
 rosidl_generate_interfaces(${PROJECT_NAME}
+  "msg/Pose2D.msg"
   "msg/AgentFrame.msg"
   "msg/AgentGestures.msg"
   "msg/AgentMeta.msg"

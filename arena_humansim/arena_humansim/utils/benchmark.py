@@ -20,10 +20,11 @@ import yaml
 from ament_index_python.packages import get_package_share_directory
 from arena_humansim_msgs.msg import AgentFrame as AgentFrameMsg
 from arena_humansim_msgs.msg import AgentState as AgentStateMsg
+from arena_humansim_msgs.msg import Pose2D
 from arena_humansim_msgs.msg import Waypoint as WaypointMsg
 from arena_humansim_msgs.msg import Waypoints as WaypointsMsg
 from arena_humansim_msgs.srv import AddWalls, GetProfile, RemoveAgents, RemoveWalls, SpawnAgents
-from geometry_msgs.msg import Point32, Pose2D, Vector3
+from geometry_msgs.msg import Point32, Vector3
 from rclpy.node import Node
 
 
@@ -134,9 +135,9 @@ class BenchmarkDriver(Node):
     def add_walls(self, segments: list[list[list[float]]]) -> None:
         req = AddWalls.Request()
         for i, seg in enumerate(segments):
-            req.names.append(f"bench_wall_{i}")  # pyright: ignore[reportAttributeAccessIssue]
-            req.starts.append(Point32(x=float(seg[0][0]), y=float(seg[0][1]), z=0.0))  # pyright: ignore[reportAttributeAccessIssue]
-            req.ends.append(Point32(x=float(seg[1][0]), y=float(seg[1][1]), z=0.0))  # pyright: ignore[reportAttributeAccessIssue]
+            req.names.append(f"bench_wall_{i}")
+            req.starts.append(Point32(x=float(seg[0][0]), y=float(seg[0][1]), z=0.0))
+            req.ends.append(Point32(x=float(seg[1][0]), y=float(seg[1][1]), z=0.0))
         resp = self._call_sync(self._add_walls_cli, req, timeout=10.0)
         if resp is None or not resp.success:
             raise RuntimeError(f"add_walls failed: {resp}")
@@ -184,7 +185,7 @@ class BenchmarkDriver(Node):
             wp = WaypointMsg()
             wp.pose = Pose2D(x=gx, y=gy, theta=0.0)
             msg.waypoints = WaypointsMsg(points=[wp], mode=WaypointsMsg.MODE_ONCE)
-            req.agents.append(msg)  # pyright: ignore[reportAttributeAccessIssue]
+            req.agents.append(msg)
 
         resp = self._call_sync(self._spawn_cli, req, timeout=30.0)
         if resp is None or not resp.success:
@@ -274,7 +275,7 @@ class BenchmarkDriver(Node):
         msg.waypoints = WaypointsMsg(points=[wp], mode=WaypointsMsg.MODE_ONCE)
 
         req = SpawnAgents.Request()
-        req.agents.append(msg)  # pyright: ignore[reportAttributeAccessIssue]
+        req.agents.append(msg)
         resp = self._call_sync(self._spawn_cli, req, timeout=10.0)
         if resp is None or not resp.success:
             raise RuntimeError(f"Spawn failed: {resp}")

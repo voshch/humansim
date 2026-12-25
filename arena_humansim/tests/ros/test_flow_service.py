@@ -11,7 +11,7 @@ from arena_humansim_msgs.msg import (
     SourceConfig,
 )
 from arena_humansim_msgs.srv import SetFlow
-from geometry_msgs.msg import Pose2D as Pose2DMsg
+from arena_humansim_msgs.msg import Pose2D as Pose2DMsg
 
 from tests.ros._helpers import (
     RemoveAgents,

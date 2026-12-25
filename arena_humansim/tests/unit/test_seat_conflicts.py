@@ -5,7 +5,7 @@ import pytest
 pytest.importorskip("rclpy")
 
 from arena_humansim_msgs.msg import WorldObjectInfo
-from geometry_msgs.msg import Pose2D
+from arena_humansim_msgs.msg import Pose2D
 
 from arena_humansim.core.agent_manager import _seat_conflicts
 

@@ -2,14 +2,14 @@ name: test
 
 on:
   push:
-    branches: [jazzy]
+    branches: [lyrical]
   pull_request:
 
 jobs:
   pytest:
     runs-on: ubuntu-latest
     container:
-      image: ros:jazzy
+      image: ros:lyrical
     steps:
       - uses: actions/checkout@v4
         with:
@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: voshch/arena-rclpy-mixins
-          ref: 7d51ab50e4475ca8abf9618e2228d6499c6793ea
+          ref: 52ec2a0797a701e085f4572e1b7b0fad8890fcbf
           path: src/arena_rclpy_mixins
 
       - name: Install build tooling
@@ -31,13 +31,13 @@ jobs:
       - name: Build
         shell: bash
         run: |
-          source /opt/ros/jazzy/setup.bash
+          source /opt/ros/lyrical/setup.bash
           colcon build --packages-up-to arena_humansim arena_humansim_msgs
 
       - name: Install test deps
         shell: bash
         run: |
-          source /opt/ros/jazzy/setup.bash
+          source /opt/ros/lyrical/setup.bash
           source install/setup.bash
           pip install --break-system-packages --ignore-installed numpy
           pip install --break-system-packages -e 'src/arena_humansim/arena_humansim[test]'
@@ -46,6 +46,6 @@ jobs:
         shell: bash
         working-directory: src/arena_humansim/arena_humansim
         run: |
-          source /opt/ros/jazzy/setup.bash
+          source /opt/ros/lyrical/setup.bash
           source ../../../install/setup.bash
           pytest tests/ -n auto

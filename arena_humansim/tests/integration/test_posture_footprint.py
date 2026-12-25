@@ -13,7 +13,7 @@ from arena_humansim.core.world_knowledge import WorldObject
 from arena_humansim.utils.types import BehaviorTreeMovement, InteractionOutcome, Pose2D, SeekSpec
 from arena_humansim_msgs.msg import AgentState as AgentStateMsg
 from arena_humansim_msgs.srv import SpawnAgents
-from geometry_msgs.msg import Pose2D as RosPose2D
+from arena_humansim_msgs.msg import Pose2D as RosPose2D
 
 
 def test_prone_posture_widens_the_footprint_and_restores(manager_factory: Callable[..., AgentManager]) -> None:

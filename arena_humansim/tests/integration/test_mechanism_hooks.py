@@ -38,7 +38,7 @@ def _spawn(mgr: AgentManager, x: float, y: float, waypoints: list[tuple[float, f
     from arena_humansim_msgs.msg import AgentState as AgentStateMsg
     from arena_humansim_msgs.msg import Waypoint, Waypoints
     from arena_humansim_msgs.srv import SpawnAgents
-    from geometry_msgs.msg import Pose2D
+    from arena_humansim_msgs.msg import Pose2D
 
     msg = AgentStateMsg()
     msg.agent_id = 0
@@ -104,7 +104,7 @@ def test_broadcast_level_seeds_agents_spawned_later(manager: AgentManager) -> No
 
     from arena_humansim_msgs.msg import AgentState as AgentStateMsg
     from arena_humansim_msgs.srv import SpawnAgents
-    from geometry_msgs.msg import Pose2D
+    from arena_humansim_msgs.msg import Pose2D
 
     msg = AgentStateMsg(agent_id=0, pose=Pose2D(x=2.0, y=0.0), desired_velocity=1.0, agent_type="door_watcher")
     late = int(manager._spawn_agents_callback(SpawnAgents.Request(agents=[msg]), SpawnAgents.Response()).spawned_ids[0])
@@ -167,7 +167,7 @@ def test_unreachable_next_waypoint_makes_the_agent_leave_the_cabin(manager: Agen
 def test_cabin_hold_then_teleport_continues_with_autonomy(manager: AgentManager) -> None:
     from arena_humansim_msgs.msg import Waypoint, Waypoints
     from arena_humansim_msgs.srv import SetWaypoints, TeleportAgents
-    from geometry_msgs.msg import Pose2D
+    from arena_humansim_msgs.msg import Pose2D
 
     _add_walls(manager, [*LEVEL_A, *LEVEL_B])
     aid = _spawn(manager, 2.0, 3.0, waypoints=[CABIN_A], name="env_0/rider")

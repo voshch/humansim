@@ -5,7 +5,7 @@ import time
 import pytest
 from arena_humansim_msgs.msg import ObstacleConfig, WorldGeometry
 from arena_humansim_msgs.srv import AddObstacles
-from geometry_msgs.msg import Pose2D as Pose2DMsg
+from arena_humansim_msgs.msg import Pose2D as Pose2DMsg
 from rclpy.qos import DurabilityPolicy, QoSProfile
 
 from tests.ros._helpers import (

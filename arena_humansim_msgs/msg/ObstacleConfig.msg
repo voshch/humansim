@@ -1,5 +1,5 @@
 string name
-geometry_msgs/Pose2D pose
+Pose2D pose
 
 # bounding box extents in obstacle-local frame
 float64 bb_x_min

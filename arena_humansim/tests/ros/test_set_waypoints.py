@@ -21,7 +21,7 @@ def system(ros_system: RosTestSystem) -> RosTestSystem:
 
 def _make_waypoints(points: list[tuple[float, float]], mode: int = 0):
     from arena_humansim_msgs.msg import Waypoint, Waypoints
-    from geometry_msgs.msg import Pose2D as Pose2DMsg
+    from arena_humansim_msgs.msg import Pose2D as Pose2DMsg
 
     wps = Waypoints()
     wps.mode = mode
@@ -85,7 +85,7 @@ def test_set_waypoints_by_name_for_robot(system: RosTestSystem) -> None:
     from arena_humansim_msgs.msg import Waypoints
     from arena_humansim_msgs.srv import SetWaypoints
     from arena_humansim_msgs.srv import SpawnAgents as SpawnAgentsSrv
-    from geometry_msgs.msg import Pose2D as Pose2DMsg
+    from arena_humansim_msgs.msg import Pose2D as Pose2DMsg
     from geometry_msgs.msg import Vector3
 
     system.call(RemoveAgents, "remove_agents", make_remove_request([]))

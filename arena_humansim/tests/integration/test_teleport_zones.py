@@ -31,7 +31,7 @@ from arena_humansim.utils.types import Pose2D
 from arena_humansim_msgs.msg import TeleportZone
 from arena_humansim_msgs.srv import ResetSimulation, SetTeleportZones, SetZoneAccess, TeleportAgents
 from geometry_msgs.msg import Point32
-from geometry_msgs.msg import Pose2D as Pose2DMsg
+from arena_humansim_msgs.msg import Pose2D as Pose2DMsg
 from rclpy.parameter import Parameter
 
 ROOM = 6.0

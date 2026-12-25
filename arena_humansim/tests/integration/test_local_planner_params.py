@@ -9,7 +9,7 @@ from arena_humansim.local_planner.sfm import SFMPlanner
 from arena_humansim.utils.scenario import ScenarioConfig
 from arena_humansim_msgs.msg import AgentState as AgentStateMsg
 from arena_humansim_msgs.srv import ResetSimulation, SpawnAgents
-from geometry_msgs.msg import Pose2D as Pose2DMsg
+from arena_humansim_msgs.msg import Pose2D as Pose2DMsg
 from rclpy.parameter import Parameter
 
 _HALF = '{"kind_gains": {"human_robot": {"strength_scale": 0.75, "range_scale": 0.65}}}'

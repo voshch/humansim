@@ -111,7 +111,7 @@ def manager_factory(rclpy_context: object) -> Iterator[Callable[..., AgentManage
 def _spawn(mgr: AgentManager, n: int) -> list[int]:
     from arena_humansim_msgs.msg import AgentState as AgentStateMsg
     from arena_humansim_msgs.srv import SpawnAgents
-    from geometry_msgs.msg import Pose2D as RosPose2D
+    from arena_humansim_msgs.msg import Pose2D as RosPose2D
 
     req = SpawnAgents.Request()
     for i in range(n):

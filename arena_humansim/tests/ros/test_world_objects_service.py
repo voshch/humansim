@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 from arena_humansim_msgs.msg import WorldObjectInfo
 from arena_humansim_msgs.srv import AddWorldObjects, RemoveWorldObjects
-from geometry_msgs.msg import Pose2D as Pose2DMsg
+from arena_humansim_msgs.msg import Pose2D as Pose2DMsg
 
 from tests.ros._helpers import RosTestSystem
 

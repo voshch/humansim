@@ -14,7 +14,7 @@ from arena_humansim.utils.scenario import ModuleConfig, ScenarioConfig, Simulati
 from arena_humansim.utils.scenario_loader import converter
 from arena_humansim_msgs.msg import AgentState as AgentStateMsg
 from arena_humansim_msgs.srv import SpawnAgents
-from geometry_msgs.msg import Pose2D
+from arena_humansim_msgs.msg import Pose2D
 
 from tests.integration._helpers import build_manager
 

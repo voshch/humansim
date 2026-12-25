@@ -19,7 +19,7 @@ from arena_humansim_msgs.srv import (
     SpawnAgents,
 )
 from geometry_msgs.msg import Point32
-from geometry_msgs.msg import Pose2D as Pose2DMsg
+from arena_humansim_msgs.msg import Pose2D as Pose2DMsg
 from geometry_msgs.msg import Vector3
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node

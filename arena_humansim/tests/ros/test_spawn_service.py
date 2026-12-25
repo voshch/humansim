@@ -60,7 +60,7 @@ def test_spawn_robot_kind_and_policy(system: RosTestSystem) -> None:
     from arena_humansim_msgs.msg import AgentState as AgentStateMsg
     from arena_humansim_msgs.msg import Waypoints
     from arena_humansim_msgs.srv import SpawnAgents as SpawnAgentsSrv
-    from geometry_msgs.msg import Pose2D as Pose2DMsg
+    from arena_humansim_msgs.msg import Pose2D as Pose2DMsg
     from geometry_msgs.msg import Vector3
 
     system.call(RemoveAgents, "remove_agents", make_remove_request([]))

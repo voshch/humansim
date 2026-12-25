@@ -4,7 +4,7 @@ uint8 KIND_ROBOT=1
 
 int32 agent_id
 string name                  # empty = unnamed
-geometry_msgs/Pose2D pose
+Pose2D pose
 geometry_msgs/Vector3 velocity       # linear velocity (x, y, z=0)
 float64 desired_velocity              # preferred walking speed (m/s)
 float64 radius                        # collision radius (m)

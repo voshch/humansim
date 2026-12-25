@@ -11,7 +11,7 @@ from arena_humansim_msgs.msg import AgentState as AgentStateMsg
 from arena_humansim_msgs.msg import Waypoint as WaypointMsg
 from arena_humansim_msgs.msg import Waypoints as WaypointsMsg
 from arena_humansim_msgs.srv import Feedback, SpawnAgents
-from geometry_msgs.msg import Pose2D as RosPose2D
+from arena_humansim_msgs.msg import Pose2D as RosPose2D
 from geometry_msgs.msg import Vector3
 
 

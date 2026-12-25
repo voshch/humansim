@@ -8,7 +8,7 @@ from arena_humansim.utils.scenario import AgentConfig, InteractionScript, Module
 from arena_humansim.utils.types import InteractionOutcome, Pose2D
 from arena_humansim_msgs.msg import AgentState as AgentStateMsg
 from arena_humansim_msgs.msg import AgentStates as AgentStatesMsg
-from geometry_msgs.msg import Pose2D as Pose2DMsg
+from arena_humansim_msgs.msg import Pose2D as Pose2DMsg
 
 ROBOT = 1
 FOLLOWERS = (2, 3)

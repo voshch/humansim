@@ -1,5 +1,5 @@
 string name
-geometry_msgs/Pose2D pose
+Pose2D pose
 arena_humansim_msgs/Shape shape
 uint8 POISSON=0
 uint8 MAX=1

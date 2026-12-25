@@ -5,7 +5,7 @@ from arena_humansim_msgs.msg import AgentState as AgentStateMsg
 from arena_humansim_msgs.msg import AgentStates as AgentStatesMsg
 from arena_humansim_msgs.msg import Waypoints
 from arena_humansim_msgs.srv import SpawnAgents as SpawnAgentsSrv
-from geometry_msgs.msg import Pose2D as Pose2DMsg
+from arena_humansim_msgs.msg import Pose2D as Pose2DMsg
 from geometry_msgs.msg import Vector3
 
 from arena_humansim.core.pool import KIND_ROBOT

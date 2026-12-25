@@ -9,7 +9,7 @@ import pytest
 pytest.importorskip("rclpy")
 
 from arena_humansim_msgs.msg import AgentState, AgentStates
-from geometry_msgs.msg import Pose2D
+from arena_humansim_msgs.msg import Pose2D
 from rclpy.parameter import Parameter
 from rosgraph_msgs.msg import Clock
 

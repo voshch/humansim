@@ -26,6 +26,7 @@ from arena_humansim_msgs.msg import Gesture as GestureMsg
 from arena_humansim_msgs.msg import InteractionEvent as InteractionEventMsg
 from arena_humansim_msgs.msg import InteractionFrame as InteractionFrameMsg
 from arena_humansim_msgs.msg import ObstacleConfig as ObstacleConfigMsg
+from arena_humansim_msgs.msg import Pose2D as Pose2DMsg
 from arena_humansim_msgs.msg import Shape as ShapeMsg
 from arena_humansim_msgs.msg import SinkConfig as SinkConfigMsg
 from arena_humansim_msgs.msg import SourceConfig as SourceConfigMsg
@@ -61,7 +62,6 @@ from arena_rclpy_mixins.params import Param, declare
 from arena_rclpy_mixins.spin import spin_node
 from arena_rclpy_mixins.Time import TimeNode
 from geometry_msgs.msg import Point32, Vector3
-from geometry_msgs.msg import Pose2D as Pose2DMsg
 from py_trees.common import Status
 from py_trees.trees import BehaviourTree
 from rcl_interfaces.msg import SetParametersResult
@@ -285,7 +285,7 @@ def _interaction_frame(header: Header, table: tuple[InteractionRow, ...], edges:
         event.interaction_type = int(edge.interaction_type)
         event.event = int(edge.edge)
         event.participants = [int(p) for p in edge.participants]
-        msg.events.append(event)  # pyright: ignore[reportAttributeAccessIssue]
+        msg.events.append(event)
     return msg
 
 
@@ -1091,9 +1091,9 @@ class AgentManager(TimeNode):
         if scenario.walls:
             walls_req = AddWalls.Request()
             for w in scenario.walls:
-                walls_req.names.append(w.name)  # pyright: ignore[reportAttributeAccessIssue]
-                walls_req.starts.append(Point32(x=float(w.start.x), y=float(w.start.y), z=0.0))  # pyright: ignore[reportAttributeAccessIssue]
-                walls_req.ends.append(Point32(x=float(w.end.x), y=float(w.end.y), z=0.0))  # pyright: ignore[reportAttributeAccessIssue]
+                walls_req.names.append(w.name)
+                walls_req.starts.append(Point32(x=float(w.start.x), y=float(w.start.y), z=0.0))
+                walls_req.ends.append(Point32(x=float(w.end.x), y=float(w.end.y), z=0.0))
             self._add_walls_callback(walls_req, AddWalls.Response())
 
         if scenario.obstacles:
@@ -1107,7 +1107,7 @@ class AgentManager(TimeNode):
                 m.bb_z_min, m.bb_z_max = o.bb.z_min, o.bb.z_max
                 m.obstacle_type = o.obstacle_type
                 m.interaction_types = list(o.interaction_types)
-                obs_req.obstacles.append(m)  # pyright: ignore[reportAttributeAccessIssue]
+                obs_req.obstacles.append(m)
             self._add_obstacles_callback(obs_req, AddObstacles.Response())
 
         if scenario.teleport_zones:
@@ -1124,7 +1124,7 @@ class AgentManager(TimeNode):
                 m.delay = float(z.delay)
                 m.kind = z.kind
                 m.belt = float(z.belt)
-                zones_req.zones.append(m)  # pyright: ignore[reportAttributeAccessIssue]
+                zones_req.zones.append(m)
             resp = self._set_teleport_zones_callback(zones_req, SetTeleportZones.Response())
             if not resp.success:
                 self._logger.error(f"scenario teleport zones failed: {resp.message}")
@@ -1172,13 +1172,13 @@ class AgentManager(TimeNode):
                 w = WaypointMsg()
                 w.pose = Pose2DMsg(x=gp.x, y=gp.y, theta=gp.theta)
                 w.radius = 0.0
-                wps.points.append(w)  # pyright: ignore[reportAttributeAccessIssue]
+                wps.points.append(w)
             msg.waypoints = wps
 
             if a.spawn_tick > 0:
                 pending.append((int(a.spawn_tick), msg))
             else:
-                immediate.agents.append(msg)  # pyright: ignore[reportAttributeAccessIssue]
+                immediate.agents.append(msg)
 
         pending.sort(key=lambda item: item[0])
         self._pending_scenario_spawns.extend(pending)
@@ -1491,7 +1491,7 @@ class AgentManager(TimeNode):
 
     def _get_profile_callback(self, request: GetProfile.Request, response: GetProfile.Response) -> GetProfile.Response:
         for name, times in self._phase_accum.items():
-            response.phase_names.append(name)  # pyright: ignore[reportAttributeAccessIssue]
+            response.phase_names.append(name)
             response.phase_means_ms.append(float(np.mean(times)))
             response.phase_p95s_ms.append(float(np.percentile(times, 95)))
         response.n_ticks = sum(len(t) for t in self._phase_accum.values()) // max(len(self._phase_accum), 1)
@@ -1548,7 +1548,7 @@ class AgentManager(TimeNode):
         if self._pending_scenario_spawns and self._pending_scenario_spawns[0][0] <= self._tick_count:
             due = SpawnAgents.Request()
             while self._pending_scenario_spawns and self._pending_scenario_spawns[0][0] <= self._tick_count:
-                due.agents.append(self._pending_scenario_spawns.popleft()[1])  # pyright: ignore[reportAttributeAccessIssue]
+                due.agents.append(self._pending_scenario_spawns.popleft()[1])
             resp = self._spawn_agents_callback(due, SpawnAgents.Response())
             if not resp.success:
                 self._logger.error(f"deferred scenario spawn failed at tick {self._tick_count}: {resp.message}")
@@ -3471,9 +3471,9 @@ class AgentManager(TimeNode):
         msg.header = self._header()
 
         for name, ((sx, sy), (ex, ey)) in self._walls.items():
-            msg.wall_names.append(name)  # pyright: ignore[reportAttributeAccessIssue]
-            msg.wall_starts.append(Point32(x=float(sx), y=float(sy), z=0.0))  # pyright: ignore[reportAttributeAccessIssue]
-            msg.wall_ends.append(Point32(x=float(ex), y=float(ey), z=0.0))  # pyright: ignore[reportAttributeAccessIssue]
+            msg.wall_names.append(name)
+            msg.wall_starts.append(Point32(x=float(sx), y=float(sy), z=0.0))
+            msg.wall_ends.append(Point32(x=float(ex), y=float(ey), z=0.0))
 
         for obs in self._obstacles.values():
             obs_msg = ObstacleConfigMsg()
@@ -3484,7 +3484,7 @@ class AgentManager(TimeNode):
             obs_msg.bb_x_min, obs_msg.bb_x_max, obs_msg.bb_y_min, obs_msg.bb_y_max, obs_msg.bb_z_min, obs_msg.bb_z_max = obs.bb
             obs_msg.interaction_types = list(obs.interaction_types)
             obs_msg.obstacle_type = obs.obstacle_type
-            msg.obstacles.append(obs_msg)  # pyright: ignore[reportAttributeAccessIssue]
+            msg.obstacles.append(obs_msg)
 
         for obj in self._world_knowledge._objects.values():
             info = WorldObjectInfoMsg()
@@ -3501,7 +3501,7 @@ class AgentManager(TimeNode):
                 info.formation_type = obj.formation.type
                 info.formation_param_keys = list(obj.formation.params.keys())
                 info.formation_param_values = [float(v) for v in obj.formation.params.values()]
-            msg.world_objects.append(info)  # pyright: ignore[reportAttributeAccessIssue]
+            msg.world_objects.append(info)
 
         self._world_geometry_pub.publish(msg)
 

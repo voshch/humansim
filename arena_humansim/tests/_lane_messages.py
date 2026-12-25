@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from arena_humansim_msgs.msg import AgentTemplate, LaneConfig, LaneSegment, RateKeyframe, Shape, SinkAffinity, SinkConfig, SourceConfig
 from arena_humansim_msgs.srv import AddWalls
 from geometry_msgs.msg import Point32
-from geometry_msgs.msg import Pose2D as Pose2DMsg
+from arena_humansim_msgs.msg import Pose2D as Pose2DMsg
 
 CORRIDOR_WALLS = [("north", (0.0, 2.0), (20.0, 2.0)), ("south", (0.0, -2.0), (20.0, -2.0))]
 DEFAULT_CENTERLINE = [(0.0, 0.0), (20.0, 0.0)]
