@@ -2162,7 +2162,7 @@ class AgentManager(TimeNode):
         else:
             div = result.first_divergence
             assert div is not None
-            self._logger.warn(f"Replay DIVERGED at tick {div.tick}, agent {div.agent_id}: {div.detail}")
+            self._logger.warning(f"Replay DIVERGED at tick {div.tick}, agent {div.agent_id}: {div.detail}")
         return result
 
     def _setup_master_mode(self):
@@ -2219,7 +2219,7 @@ class AgentManager(TimeNode):
         self._last_overrun_log = now
         phases = self._tick_phases
         breakdown = ", ".join(f"{name}={ms:.1f}ms" for name, ms in phases.items() if ms > 0.5)
-        self._logger.warn(f"sim cannot keep up: tick took {elapsed * 1000:.1f}ms (budget {self._dt * 1000:.1f}ms), {self._overrun_count} overrun(s) since last report, {self._pool.n} agents" + (f" [{breakdown}]" if breakdown else ""))
+        self._logger.warning(f"sim cannot keep up: tick took {elapsed * 1000:.1f}ms (budget {self._dt * 1000:.1f}ms), {self._overrun_count} overrun(s) since last report, {self._pool.n} agents" + (f" [{breakdown}]" if breakdown else ""))
         self._overrun_count = 0
 
     def _robots_done(self) -> bool:

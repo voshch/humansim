@@ -32,11 +32,15 @@ add_library(${PROJECT_NAME} STATIC src/build_markers.cpp)
 target_include_directories(${PROJECT_NAME} PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
 )
-ament_target_dependencies(${PROJECT_NAME} visualization_msgs geometry_msgs std_msgs arena_humansim_msgs)
+target_link_libraries(${PROJECT_NAME}
+  ${visualization_msgs_TARGETS}
+  ${geometry_msgs_TARGETS}
+  ${std_msgs_TARGETS}
+  ${arena_humansim_msgs_TARGETS}
+)
 
 add_executable(${PROJECT_NAME}_node src/viz_node.cpp)
-target_link_libraries(${PROJECT_NAME}_node ${PROJECT_NAME})
-ament_target_dependencies(${PROJECT_NAME}_node ${dependencies})
+target_link_libraries(${PROJECT_NAME}_node ${PROJECT_NAME} rclcpp::rclcpp)
 
 install(TARGETS ${PROJECT_NAME}_node
   DESTINATION lib/${PROJECT_NAME})
