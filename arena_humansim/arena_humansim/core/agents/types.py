@@ -606,6 +606,8 @@ class AgentType:
 
     source_path: Path | None = attrs.field(default=None, eq=False, hash=False, repr=False)
 
+    head_height: float | None = None
+
 
 @attrs.frozen
 class SampledNeed:

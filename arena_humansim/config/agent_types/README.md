@@ -9,6 +9,7 @@ Physical:
 - `desired_velocity`, `max_velocity` (m/s)
 - `max_acceleration`, `max_deceleration` (m/s^2)
 - `agent_radius` (m)
+- `head_height` (m) - height of the top of the head above floor level, inherited through `extends`.
 - `min_turning_radius` (m)
 - `pivot_angular_velocity` (rad/s)
 - `reaction_time` (s) - sampled log-normal: `mean` is the desired median, `std` is the underlying normal's sigma (shape), not a linear stddev.

@@ -1,6 +1,7 @@
 # Illustrative indoor powered chair, not an empirically calibrated profile.
 # Extend adult directly: wheelchair_manual deep-merges cyclic arm-stroke signals.
 name: wheelchair_electric
+head_height: 1.30
 extends: adult
 interaction_class: wheelchair
 assets: [human::propulsion::electric]
