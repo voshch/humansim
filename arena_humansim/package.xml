@@ -12,10 +12,9 @@
   <depend>arena_humansim_msgs</depend>
   <exec_depend>arena_humansim_viz</exec_depend>
   <exec_depend>arena_rclpy_mixins</exec_depend>
-  <exec_depend>python3-attr</exec_depend>
+  <exec_depend>python3-attrs</exec_depend>
   <exec_depend>python3-yaml</exec_depend>
   <exec_depend>python3-matplotlib</exec_depend>
-  <exec_depend>python3-pyarrow</exec_depend>
   <exec_depend>rosbag2_py</exec_depend>
   <exec_depend>rosbag2_storage_mcap</exec_depend>
 
