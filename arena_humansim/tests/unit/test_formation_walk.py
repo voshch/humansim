@@ -212,4 +212,5 @@ def test_circle_on_stop_off_leaves_followers_beside_the_stopped_leader(agent_fac
         formation.tick(DT)
 
     slots = [formation.slot_of(aid) for aid in (2, 3)]
-    assert [(s.x, s.y) for s in slots] == pytest.approx([(0.0, formation.spacing), (0.0, -formation.spacing)])
+    assert (slots[0].x, slots[0].y) == pytest.approx((0.0, formation.spacing))
+    assert (slots[1].x, slots[1].y) == pytest.approx((0.0, -formation.spacing))
