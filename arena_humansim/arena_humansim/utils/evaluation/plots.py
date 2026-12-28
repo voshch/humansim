@@ -93,7 +93,7 @@ def plot_k_per_scenario(pairwise: pd.DataFrame, headline: pd.DataFrame, out: Pat
     ax.set_xticks(x)
     ax.set_xticklabels([s.replace("_", " ") for s in table["scenario"]], rotation=60, ha="right", fontsize=6)
     ax.set_ylabel("K = across-class / within-class")
-    present = [b for b in colors if (table["bucket"] == b).any()]
+    present = [b for b in colors if b in set(table["bucket"])]
     handles = [plt.Rectangle((0, 0), 1, 1, color=colors[b]) for b in present]
     ax.legend(handles, [BUCKET_LABEL[b] for b in present], loc="upper right", frameon=False)
     fig.tight_layout()
@@ -116,7 +116,7 @@ def pair_matrix(pairwise: pd.DataFrame, bucket: str | None) -> pd.DataFrame:
 
 def plot_pairwise_heatmap(pairwise: pd.DataFrame, out: Path) -> dict[str, pd.DataFrame]:
     plt = _plt()
-    buckets = [b for b in ("nav", "bt", "het") if (pairwise["bucket"] == b).any()]
+    buckets = [b for b in ("nav", "bt", "het") if b in pairwise["bucket"].to_numpy()]
     fig, axes = plt.subplots(1, len(buckets), figsize=(3.2 * len(buckets), 3.0), squeeze=False)
     mats = {}
     for ax, b in zip(axes[0], buckets, strict=True):
@@ -147,8 +147,8 @@ def plot_pairwise_heatmap(pairwise: pd.DataFrame, out: Path) -> dict[str, pd.Dat
 def plot_kinematic_distributions(kin: pd.DataFrame, out: Path, het_kin: pd.DataFrame | None = None) -> None:
     """Per-driver violins of the three per-trial scalars, one row per bucket, the het row from `het_kin`."""
     plt = _plt()
-    rows = [(b, kin[kin["bucket"] == b]) for b in ("nav", "bt") if (kin["bucket"] == b).any()]
-    if het_kin is not None and (het_kin["bucket"] == "het").any():
+    rows = [(b, kin[kin["bucket"] == b]) for b in ("nav", "bt") if b in kin["bucket"].to_numpy()]
+    if het_kin is not None and "het" in het_kin["bucket"].to_numpy():
         rows.append(("het", het_kin[het_kin["bucket"] == "het"]))
     metrics = [("jerk", "Jerk (m/s$^3$)", False), ("curvature", "Curvature (1/m)", False), ("collisions", "Collisions / trial", True)]
     drivers = _present(DRIVER_ORDER, *(sub["planner"] for _, sub in rows))  # pyright: ignore[reportArgumentType]
@@ -296,7 +296,7 @@ def plot_sensitivity_profile(cells: pd.DataFrame, out: Path) -> pd.DataFrame:
 
 def plot_failures(fail: pd.DataFrame, out: Path) -> pd.DataFrame:
     plt = _plt()
-    buckets = [b for b in ("nav", "bt", "het") if (fail["bucket"] == b).any()]
+    buckets = [b for b in ("nav", "bt", "het") if b in fail["bucket"].to_numpy()]
     piv = fail.pivot_table(index=["bucket", "robot_policy"], columns="cause", values="fraction", fill_value=0.0)
     for c in CAUSES:
         if c not in piv:

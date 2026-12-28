@@ -159,15 +159,15 @@ SCALAR_METRICS: tuple[str, ...] = ("jerk", "curvature", "collisions")
 
 def _ss_main(slice_df: pd.DataFrame, factor: str, metric: str, grand: float) -> float:
     cell_mean = slice_df.groupby(factor)[metric].transform("mean")
-    return float(((cell_mean - grand) ** 2).sum())  # pyright: ignore[reportOperatorIssue]
+    return float(np.nansum((cell_mean.to_numpy(dtype=float) - grand) ** 2))
 
 
 def _ss_two(slice_df: pd.DataFrame, f1: str, f2: str, metric: str, grand: float) -> float:
-    m1 = slice_df.groupby(f1)[metric].transform("mean")
-    m2 = slice_df.groupby(f2)[metric].transform("mean")
-    m12 = slice_df.groupby([f1, f2])[metric].transform("mean")
-    interaction = m12 - m1 - m2 + grand  # pyright: ignore[reportOperatorIssue]
-    return float((interaction**2).sum())
+    m1 = slice_df.groupby(f1)[metric].transform("mean").to_numpy(dtype=float)
+    m2 = slice_df.groupby(f2)[metric].transform("mean").to_numpy(dtype=float)
+    m12 = slice_df.groupby([f1, f2])[metric].transform("mean").to_numpy(dtype=float)
+    interaction = m12 - m1 - m2 + grand
+    return float(np.nansum(interaction**2))
 
 
 def decompose_scalar_variance(kin_df: pd.DataFrame, metrics: Iterable[str] = SCALAR_METRICS) -> pd.DataFrame:
@@ -186,7 +186,7 @@ def decompose_scalar_variance(kin_df: pd.DataFrame, metrics: Iterable[str] = SCA
         bucket_slices.append(("all", pooled))  # pyright: ignore[reportArgumentType]
 
     for label, slice_df in bucket_slices:
-        if slice_df.empty or slice_df["planner"].nunique() < 2 or slice_df["seed"].nunique() < 2 or slice_df["scenario"].nunique() < 1:
+        if slice_df.empty or any(len(set(slice_df[factor].dropna())) < least for factor, least in (("planner", 2), ("seed", 2), ("scenario", 1))):
             continue
         for metric in metrics:
             if metric not in slice_df.columns:
