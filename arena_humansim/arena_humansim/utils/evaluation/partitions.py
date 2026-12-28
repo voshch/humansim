@@ -51,7 +51,7 @@ def k_with_ci(sub: pd.DataFrame, same: pd.Series, n_bootstrap: int, rng: np.rand
 def k_by_partition(pairwise: pd.DataFrame, n_bootstrap: int = 1000, ci_seed: int = 0) -> pd.DataFrame:
     rng = np.random.default_rng(ci_seed)
     rows = []
-    buckets = [b for b in ("nav", "bt", "het") if (pairwise["bucket"] == b).any()] + ["all"]
+    buckets = [b for b in ("nav", "bt", "het") if b in pairwise["bucket"].to_numpy()] + ["all"]
     for name, classes in PARTITIONS.items():
         df = pairwise[pairwise["p1"].isin(classes) & pairwise["p2"].isin(classes)]
         same = df["p1"].map(classes) == df["p2"].map(classes)  # pyright: ignore[reportArgumentType, reportAttributeAccessIssue]

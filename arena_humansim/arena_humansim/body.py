@@ -67,7 +67,8 @@ def _agent_body(agent_type: str, search_dirs: tuple[Path, ...]) -> AgentBody:
     except (OSError, yaml.YAMLError, ValueError, TypeError, KeyError, AttributeError) as exc:
         raise ValueError(f"Cannot resolve body for agent type {agent_type!r}: {exc}") from exc
 
-#z.B agent_body["child"],...
+
+# z.B agent_body["child"],...
 def agent_body(agent_type: str, search_dirs: Sequence[Path] = ()) -> AgentBody:
     """Return the head height and mean field of view of an agent type."""
     return _agent_body(agent_type or "adult", tuple(search_dirs))

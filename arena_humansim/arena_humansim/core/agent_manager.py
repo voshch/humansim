@@ -58,6 +58,7 @@ from arena_humansim_msgs.srv import (
     UpdateRobot,
 )
 from arena_rclpy_mixins.params import Param, declare
+from arena_rclpy_mixins.spin import spin_node
 from arena_rclpy_mixins.Time import TimeNode
 from geometry_msgs.msg import Point32, Vector3
 from geometry_msgs.msg import Pose2D as Pose2DMsg
@@ -3755,10 +3756,4 @@ def main(args: list[str] | None = None) -> None:
         node._profile_phases = True
     if parsed.profile_interval:
         node._profile_interval = parsed.profile_interval
-    try:
-        rclpy.spin(node)
-    except (KeyboardInterrupt, rclpy.executors.ExternalShutdownException):
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    spin_node(node)
