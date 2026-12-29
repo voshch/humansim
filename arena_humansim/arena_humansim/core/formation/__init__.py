@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any, Self
@@ -8,7 +9,7 @@ from arena_humansim.utils import ModuleRegistry
 from arena_humansim.utils.loggable import Loggable
 from arena_humansim.utils.types import Pose2D
 
-from .anchor import AgentAnchor, Anchor, CentroidAnchor, ObjectAnchor, PoseAnchor
+from .anchor import AgentAnchor, Anchor, CentroidAnchor, ObjectAnchor, PoseAnchor, angle_toward
 
 if TYPE_CHECKING:
     from arena_humansim.core.agents import BaseAgent
@@ -21,7 +22,12 @@ AgentLookup = Callable[[int], "BaseAgent | None"]
 _registry: ModuleRegistry[Formation] = ModuleRegistry()
 
 
+ANCHOR_STILL_SPEED = 0.15  # m/s, below which an anchor member counts as standing
+
+
 class Formation(Loggable, ABC):
+    anchor: Anchor
+    agent_lookup: AgentLookup
     clearance: Clearance | None = None
 
     @abstractmethod
@@ -64,6 +70,24 @@ class Formation(Loggable, ABC):
     def speeds(self) -> dict[int, float]:
         """Desired speed per member for this tick, empty where members keep their own pace."""
         return {}
+
+    def headings(self) -> dict[int, float]:
+        """Heading per member that turns without having a target."""
+        return {}
+
+    def _is_anchor(self, agent_id: int) -> bool:
+        return isinstance(self.anchor, AgentAnchor) and self.anchor.agent_id == agent_id
+
+    def _anchor_heading(self, members: Sequence[int]) -> dict[int, float]:
+        """Heading of the anchor member towards the first other member, empty while the anchor walks."""
+        host = next((m for m in members if self._is_anchor(m)), None)
+        guest = next((m for m in members if not self._is_anchor(m)), None)
+        if host is None or guest is None:
+            return {}
+        host_agent, guest_agent = self.agent_lookup(host), self.agent_lookup(guest)
+        if host_agent is None or guest_agent is None or math.hypot(*host_agent.state.velocity) > ANCHOR_STILL_SPEED:
+            return {}
+        return {host: angle_toward(host_agent.state.pose, guest_agent.state.pose)}
 
     @classmethod
     def register(cls, name: str, label: str | None = None) -> Callable[[Callable[[], type[Formation]]], Callable[[], type[Formation]]]:

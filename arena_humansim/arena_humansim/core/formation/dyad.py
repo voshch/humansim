@@ -16,7 +16,8 @@ class DyadFormation(Formation):
     current poses; subsequently the anchor (typically a CentroidAnchor of the
     pair) provides the midpoint and each member faces it, turned by its
     ``heading_a`` / ``heading_b`` (rad, first and second member to join): the
-    stance a two-person clip was made in.
+    stance a two-person clip was made in. A member that is the anchor has no
+    target: it stands and the other one comes to ``separation`` from it.
     """
 
     def __init__(
@@ -31,7 +32,7 @@ class DyadFormation(Formation):
         self.anchor = anchor
         self.agent_lookup = agent_lookup
         self.separation = separation * formation_scale
-        self.headings = (float(heading_a), float(heading_b))
+        self._turns = (float(heading_a), float(heading_b))
         self._members: list[int] = []
         self._axis_yaw: float = 0.0
 
@@ -61,14 +62,23 @@ class DyadFormation(Formation):
         half = self.separation / 2.0
         out: dict[int, Pose2D] = {}
         if len(self._members) == 1:
+            if self._is_anchor(self._members[0]):
+                return out
             out[self._members[0]] = Pose2D(x=center.x, y=center.y, theta=self._axis_yaw + math.pi)
             return out
         dx = half * math.cos(self._axis_yaw)
         dy = half * math.sin(self._axis_yaw)
         a_id, b_id = self._members[0], self._members[1]
-        out[a_id] = Pose2D(x=center.x - dx, y=center.y - dy, theta=self._axis_yaw + self.headings[0])
-        out[b_id] = Pose2D(x=center.x + dx, y=center.y + dy, theta=self._axis_yaw + math.pi + self.headings[1])
+        if self._is_anchor(a_id):
+            return {b_id: Pose2D(x=center.x + 2.0 * dx, y=center.y + 2.0 * dy, theta=self._axis_yaw + math.pi + self._turns[1])}
+        if self._is_anchor(b_id):
+            return {a_id: Pose2D(x=center.x - 2.0 * dx, y=center.y - 2.0 * dy, theta=self._axis_yaw + self._turns[0])}
+        out[a_id] = Pose2D(x=center.x - dx, y=center.y - dy, theta=self._axis_yaw + self._turns[0])
+        out[b_id] = Pose2D(x=center.x + dx, y=center.y + dy, theta=self._axis_yaw + math.pi + self._turns[1])
         return out
+
+    def headings(self) -> dict[int, float]:
+        return self._anchor_heading(self._members)
 
     def arrived(self, agent_id: int) -> bool:
         if agent_id not in self._members:

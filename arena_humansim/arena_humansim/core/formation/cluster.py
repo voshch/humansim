@@ -34,6 +34,7 @@ class ClusterFormation(Formation):
 
     Members are assigned the nearest unoccupied slot on join. Slots can be
     explicit (bench seats) or generated as a concentric ring around the anchor.
+    A member that is the anchor takes no slot of its ring.
     """
 
     def __init__(
@@ -74,6 +75,8 @@ class ClusterFormation(Formation):
     def on_join(self, agent_id: int, *, participant: bool = True) -> None:
         if not participant and not self._generated:
             # explicit seats belong to sitters, a queued member waits where it stopped instead of standing on the furniture
+            return
+        if self._generated and self._is_anchor(agent_id):
             return
         if any(s.agent_id == agent_id for s in self._slots) or agent_id in self._waiting:
             return

@@ -594,6 +594,7 @@ class InteractionManager(Loggable):
         for kind, formations in by_type.items():
             for formation, per_formation in zip(formations, kind.tick_all(formations, dt), strict=True):
                 speeds.update(formation.speeds())
+                headings.update(formation.headings())
                 for aid, pose in per_formation.items():
                     targets[aid] = pose
                     if formation.faces_target(aid):

@@ -18,6 +18,7 @@ class FFormation(Formation):
     Radius scales with member count so personal space is preserved as the circle grows.
     Slots (angular positions) are Hungarian-matched to current member poses on join/leave
     to minimize total travel and avoid path crossings during approach.
+    A member that is the anchor has no slot: it stands and faces the first of the others.
     """
 
     def __init__(
@@ -57,14 +58,15 @@ class FFormation(Formation):
 
     def _reassign(self) -> None:
         n = len(self._members)
-        if n == 0:
+        around = [m for m in self._members if not self._is_anchor(m)]
+        if not around:
             self._slot_by_member = {}
             return
         poses: list[Pose2D] = []
-        for aid in self._members:
+        for aid in around:
             agent = self.agent_lookup(aid)
             if agent is None:
-                self._slot_by_member = {mid: i for i, mid in enumerate(self._members)}
+                self._slot_by_member = {mid: i for i, mid in enumerate(around)}
                 return
             poses.append(agent.state.pose)
         center = self.anchor.pose()
@@ -72,10 +74,10 @@ class FFormation(Formation):
         slot_xy = [(center.x + radius * math.cos(2.0 * math.pi * i / n), center.y + radius * math.sin(2.0 * math.pi * i / n)) for i in range(n)]
         cost = np.array([[math.hypot(p.x - sx, p.y - sy) for sx, sy in slot_xy] for p in poses])
         row_ind, col_ind = linear_sum_assignment(cost)
-        self._slot_by_member = {self._members[int(r)]: int(c) for r, c in zip(row_ind, col_ind, strict=True)}
+        self._slot_by_member = {around[int(r)]: int(c) for r, c in zip(row_ind, col_ind, strict=True)}
 
     def _slot_for(self, agent_id: int) -> Pose2D | None:
-        if agent_id not in self._members:
+        if agent_id not in self._members or self._is_anchor(agent_id):
             return None
         slot_index = self._slot_by_member.get(agent_id, self._members.index(agent_id))
         n = len(self._members)
@@ -90,6 +92,9 @@ class FFormation(Formation):
             if slot is not None:
                 out[aid] = slot
         return out
+
+    def headings(self) -> dict[int, float]:
+        return self._anchor_heading(self._members)
 
     def arrived(self, agent_id: int) -> bool:
         slot = self._slot_for(agent_id)
