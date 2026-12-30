@@ -1,4 +1,5 @@
 name: robot
+head_height: 0.5
 desired_velocity: 1.1
 agent_radius: 0.3
 max_velocity: 1.1

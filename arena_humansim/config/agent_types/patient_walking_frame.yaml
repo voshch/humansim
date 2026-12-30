@@ -5,6 +5,7 @@
 # walkingframe (cycle 1.9 s, 0.32 m per cycle); speed/lateral harmonics measured on the clip's root track.
 # Footprint: a 0.95 m capsule along the heading covers the body and the frame ahead of it (frame 0.58 m wide).
 name: patient_walking_frame
+head_height: 1.50
 extends: elder
 
 desired_velocity: {mean: 0.17, std: 0.02, clip_low: 0.12, clip_high: 0.22}

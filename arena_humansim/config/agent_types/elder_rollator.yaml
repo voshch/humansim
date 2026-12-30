@@ -5,6 +5,7 @@
 # Footprint: a 1.0 m capsule along the heading covers the body and the rollator ahead of it (0.57 m wide, 0.69 m deep).
 # Turning: a rollator is steered, not pivoted on the spot: wider turns and slower pivots than a free walker.
 name: elder_rollator
+head_height: 1.50
 extends: elder
 
 desired_velocity: {mean: 0.6, std: 0.05, clip_low: 0.45, clip_high: 0.75}
