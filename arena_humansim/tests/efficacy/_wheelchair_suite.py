@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 import itertools
-import json
 import math
-import platform
 import statistics
 import time
 from collections.abc import Callable
@@ -11,7 +9,6 @@ from functools import cache
 from pathlib import Path
 
 import attrs
-import numba
 import numpy as np
 from arena_humansim.core.agent_manager import AgentManager
 from arena_humansim.core.agents import sample_agent_type
@@ -41,8 +38,6 @@ METRICS = (
     "max_wall_penetration_worst_m",
     "recovery_events",
 )
-JSON_BEGIN = "=== wheelchair baseline json begin ==="
-JSON_END = "=== wheelchair baseline json end ==="
 
 
 @attrs.frozen
@@ -197,21 +192,6 @@ def scene_aggregates(scene: str) -> dict[str, dict[str, float | None]]:
     return {subject_type: aggregate(runs) for subject_type, runs in scene_runs(scene).items()}
 
 
-def machine_class() -> str:
-    cpu = next((line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines() if line.startswith("model name")), "")
-    return f"{platform.machine()} / {cpu} / numpy {np.__version__} / numba {numba.__version__}"
-
-
-def baseline() -> dict[str, object]:
-    return {
-        "machine": machine_class(),
-        "seeds": list(SEEDS),
-        "dt": load_scenario(str(scene_path(SCENES[0]))).simulation.dt,
-        "budgets_s": {scene: budget_s(scene) for scene in SCENES},
-        "scenes": {scene: scene_aggregates(scene) for scene in SCENES},
-    }
-
-
 def _cell(value: float | None) -> str:
     return "n/a" if value is None else f"{round(value, 3) + 0.0:.3f}"
 
@@ -235,17 +215,14 @@ def main() -> None:
     Loggable.init_logging(node)
     try:
         start = time.perf_counter()
-        result = baseline()
+        scenes = {scene: scene_aggregates(scene) for scene in SCENES}
         wall = time.perf_counter() - start
     finally:
         node.destroy_node()
         rclpy.shutdown()
-    print(markdown_tables(result["scenes"]))
+    print(markdown_tables(scenes))
     print()
     print(f"wall time: {wall:.1f} s for {len(SCENES) * len(SUBJECT_TYPES) * len(SEEDS)} runs")
-    print(JSON_BEGIN)
-    print(json.dumps(result, indent=2))
-    print(JSON_END)
 
 
 if __name__ == "__main__":

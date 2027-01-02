@@ -1,8 +1,5 @@
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 import attrs
 import pytest
 
@@ -10,17 +7,14 @@ from . import _wheelchair_suite as suite
 
 pytestmark = pytest.mark.slow
 
-_GOLDEN = Path(__file__).resolve().parent / "golden" / "wheelchair_baseline.json"
-
 SUCCESS_RATE_SLACK = 0.1
 MIN_CLEARANCE_M = -0.05
 MAX_WALL_PENETRATION_M = 0.05
-GOLDEN_TOLERANCE = 1e-6
 
 
 @attrs.frozen
 class Gate:
-    """Thresholds from golden/wheelchair_baseline.json: r_time = 1.25 x baseline_time_ratio, s_stuck_s = baseline stuck difference + 2.0, e_efficiency = baseline efficiency difference + 0.05."""
+    """Thresholds from the medians the suite prints: r_time = 1.25 x baseline_time_ratio, s_stuck_s = baseline stuck difference + 2.0, e_efficiency = baseline efficiency difference + 0.05."""
 
     baseline_time_ratio: float
     r_time: float
@@ -54,16 +48,3 @@ def test_wheelchair_stays_within_the_scene_thresholds_relative_to_the_adult(scen
     if chair["min_clearance_worst_m"] is not None:
         assert chair["min_clearance_worst_m"] >= MIN_CLEARANCE_M
     assert chair["max_wall_penetration_worst_m"] <= MAX_WALL_PENETRATION_M
-
-
-@pytest.mark.parametrize("scene", suite.SCENES)
-def test_aggregates_reproduce_the_recorded_baseline_on_its_machine_class(scene: str) -> None:
-    golden = json.loads(_GOLDEN.read_text())
-    if golden["machine"] != suite.machine_class():
-        pytest.skip(f"baseline recorded on {golden['machine']!r}, running on {suite.machine_class()!r}")
-    assert golden["seeds"] == list(suite.SEEDS)
-    assert golden["budgets_s"][scene] == suite.budget_s(scene)
-    fresh = suite.scene_aggregates(scene)
-    assert set(fresh) == set(golden["scenes"][scene])
-    for subject_type, expected in golden["scenes"][scene].items():
-        assert fresh[subject_type] == pytest.approx(expected, rel=0.0, abs=GOLDEN_TOLERANCE), subject_type

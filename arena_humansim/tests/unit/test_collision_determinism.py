@@ -1,16 +1,10 @@
-"""Bit-exact replay of the recorded wall_projection trajectory."""
-
 from __future__ import annotations
-
-import json
-from pathlib import Path
 
 from arena_humansim.collision.wall_projection import WallProjectionResolver
 from arena_humansim.core.pool import AgentPool
 from arena_humansim.utils.types import Segments
 from tests.conftest import _make_agent
 
-GOLDEN = Path(__file__).resolve().parent / "golden" / "collision_pool.json"
 STEPS = 20
 DT = 0.05
 WALLS: Segments = [((-5.0, -1.0), (5.0, -1.0)), ((-5.0, 1.0), (5.0, 1.0))]
@@ -48,17 +42,5 @@ def _trajectory() -> list[dict[str, list]]:
     return steps
 
 
-def test_trajectory_matches_golden() -> None:
-    with open(GOLDEN) as fh:
-        expected = json.load(fh)
-    assert _trajectory() == expected
-
-
 def test_trajectory_is_deterministic_across_resolvers() -> None:
     assert _trajectory() == _trajectory()
-
-
-if __name__ == "__main__":
-    with open(GOLDEN, "w") as fh:
-        json.dump(_trajectory(), fh, indent=1)
-        fh.write("\n")

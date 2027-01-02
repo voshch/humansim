@@ -43,10 +43,10 @@ From the package root, with ROS sourced:
 python3 -m tests.efficacy._wheelchair_suite
 ```
 
-prints one markdown table per metric and the baseline as json between two marker lines. The recorded baseline is [../../../tests/efficacy/golden/wheelchair_baseline.json](../../../tests/efficacy/golden/wheelchair_baseline.json), copy the json block there to re-record it and re-derive the `GATES` table in the test from it.
+prints one markdown table per metric. Re-derive the `GATES` table in the test from it.
 
 ```bash
 python3 -m pytest tests/efficacy/test_wheelchair_suite.py -q
 ```
 
-runs the gate: per scene, the wheelchair has to stay within thresholds relative to the adult computed in the same run, and the aggregates have to reproduce the recorded baseline on the machine class it was recorded on.
+runs the gate: per scene, the wheelchair has to stay within thresholds relative to the adult computed in the same run.

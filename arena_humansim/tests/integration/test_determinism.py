@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 import numpy as np
+import pytest
 from arena_humansim.core.agent_manager import AgentManager
 from arena_humansim.utils.scenario import ScenarioConfig
 from arena_humansim_msgs.msg import AgentState as AgentStateMsg
@@ -43,7 +44,9 @@ def _snapshot(mgr: AgentManager) -> np.ndarray:
     return out
 
 
-def test_two_managers_same_seed_produce_identical_trajectories(manager_factory: Callable[..., AgentManager], minimal_scenario: ScenarioConfig) -> None:
+@pytest.mark.parametrize("planner", ["sfm", "hsfm"])
+def test_two_managers_same_seed_produce_identical_trajectories(manager_factory: Callable[..., AgentManager], minimal_scenario: ScenarioConfig, planner: str) -> None:
+    minimal_scenario.modules.local_planner = planner
     specs = [
         (0.0, 0.0, 5.0, 0.0),
         (0.0, 2.0, 5.0, 2.0),

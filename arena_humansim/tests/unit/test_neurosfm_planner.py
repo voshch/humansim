@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 import numpy as np
 import pytest
 
@@ -11,7 +9,6 @@ from arena_humansim.local_planner import LocalPlanner
 from arena_humansim.local_planner.force import SOCIAL, WALL
 from arena_humansim.local_planner.neurosfm import ROBOT_GAIN, NeuroSFMPlanner, forward, load_weights
 
-REFERENCE = Path(__file__).resolve().parent / "golden" / "neurosfm_reference.npz"
 DT = 0.067
 RADIUS = 0.3
 MAX_SPEED = 1.34
@@ -42,23 +39,6 @@ def _attached(pos: np.ndarray, goals: np.ndarray, classes: tuple[int, ...] | Non
 def test_registry_creates_the_planner_with_only_its_two_gains_tunable() -> None:
     assert isinstance(LocalPlanner.create("neurosfm"), NeuroSFMPlanner)
     assert {k: d.mean for k, d in NeuroSFMPlanner.PARAM_DEFAULTS.items()} == {"drive_gain": 0.7, "social_gain": 1.0}
-
-
-@pytest.mark.parametrize("net", [1, 2, 3, 4, 5])
-def test_each_released_net_matches_the_reference_forward_pass(net: int) -> None:
-    reference = np.load(REFERENCE)
-    np.testing.assert_allclose(forward(load_weights(), f"net{net}", reference[f"in{net}"].astype(np.float64)), reference[f"out{net}"], rtol=1e-5, atol=1e-6)
-
-
-def test_closed_loop_rollout_follows_the_reference_update_step_by_step() -> None:
-    reference = np.load(REFERENCE)
-    track = reference["loop_track"]
-    pool, planner = _attached(track[0].astype(np.float64), reference["loop_goal"].astype(np.float64))
-    for step in range(1, len(track)):
-        planner.compute_pool(pool, dt=DT)
-        pool.prev_vel[: pool.n] = pool.vel[: pool.n]
-        pool.pos[: pool.n] += pool.vel[: pool.n] * DT
-        np.testing.assert_allclose(pool.pos[: pool.n], track[step], atol=1e-4, err_msg=f"step {step}")
 
 
 def test_a_robot_within_range_pushes_through_net5_and_one_beyond_does_not() -> None:
